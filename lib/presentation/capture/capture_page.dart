@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 
 import 'capture_controller.dart';
 
-/// Skeleton screen for choosing image source (camera / gallery).
+/// Skeleton screen for choosing image source (camera / gallery)
 class CapturePage extends GetView<CaptureController> {
   const CapturePage({super.key});
 
