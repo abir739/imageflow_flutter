@@ -1,67 +1,46 @@
 import 'package:hive_flutter/hive_flutter.dart';
+import '../models/processed_item_model.dart';
 import '../../domain/entities/processed_item.dart';
-import '../../domain/enums/processing_type.dart';
 
-// Talks to Hive + (saves Map)
-
-// Keys and box names used by Hive for history storage.
+// Keys for Hive storage
 class HistoryStorageKeys {
   static const String boxName = 'processed_items';
 }
 
-// keeps all direct Hive usage inside the data layer.
+// Hive operations for history
 class HistoryLocalDataSource {
   HistoryLocalDataSource(this._box);
 
   final Box<Map<dynamic, dynamic>> _box;
 
-  Iterable<MapEntry<dynamic, Map<dynamic, dynamic>>> get entries =>
-      _box.toMap().entries;
-
-  Future<void> upsert(ProcessedItem item) async {
-    await _box.put(item.id, _toMap(item));
+  // Save or update an item
+  Future<void> save(ProcessedItem item) async {
+    final model = ProcessedItemModel.fromEntity(item);
+    await _box.put(item.id, model.toMap());
   }
 
-  Future<void> delete(String id) => _box.delete(id);
-
-  Future<void> clear() => _box.clear();
-
-  Map<dynamic, dynamic>? getRaw(String id) => _box.get(id);
-  
-// here I used  Map directly instead of a Model class
-  Map<String, dynamic> _toMap(ProcessedItem item) {
-    return <String, dynamic>{
-      'id': item.id,
-      'type': item.type.name,
-      'createdAt': item.createdAt.toIso8601String(),
-      'thumbnailPath': item.thumbnailPath,
-      'outputPath': item.outputPath,
-      'title': item.title,
-      'fileSizeBytes': item.fileSizeBytes,
-    };
+  // Delete an item by id
+  Future<void> delete(String id) async {
+    await _box.delete(id);
   }
 
-  ProcessedItem _fromMap(Map<dynamic, dynamic> map) {
-    return ProcessedItem(
-      id: map['id'] as String,
-      type: ProcessingType.values
-          .firstWhere((ProcessingType t) => t.name == map['type']),
-      createdAt: DateTime.parse(map['createdAt'] as String),
-      thumbnailPath: map['thumbnailPath'] as String,
-      outputPath: map['outputPath'] as String,
-      title: map['title'] as String?,
-      fileSizeBytes: map['fileSizeBytes'] as int?,
-    );
+  // Clear all items
+  Future<void> clear() async {
+    await _box.clear();
   }
 
+  // Get a single item by id
+  ProcessedItem? getById(String id) {
+    final raw = _box.get(id);
+    if (raw == null) return null;
+    return ProcessedItemModel.fromMap(raw).toEntity();
+  }
+
+  // Get all items sorted by newest first
   List<ProcessedItem> getAllItems() {
-    return entries
-        .map((MapEntry<dynamic, Map<dynamic, dynamic>> e) => _fromMap(e.value))
+    return _box.values
+        .map((map) => ProcessedItemModel.fromMap(map).toEntity())
         .toList()
-      ..sort(
-        (ProcessedItem a, ProcessedItem b) =>
-            b.createdAt.compareTo(a.createdAt),
-      );
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 }
-

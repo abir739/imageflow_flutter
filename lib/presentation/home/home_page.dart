@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../domain/entities/processed_item.dart';
-import '../../domain/enums/processing_type.dart';
+import '../../domain/entities/processing_type.dart';
 import 'home_controller.dart';
 
 // Home screen displaying history of processed images.

@@ -1,25 +1,26 @@
-import '../enums/processing_type.dart';
-
-//Domain entity representing one processed image/document in history.
+import 'processing_type.dart';
 
 class ProcessedItem {
-  final String id;
-  final ProcessingType type; // 'face' or 'document'
-  final DateTime createdAt;
-  final String thumbnailPath; // Path to a small image used in the home grid/list.
-  final String outputPath;   //Path to the final output (image or PDF).
-  final String? title;
-  final int? fileSizeBytes;   //file size in bytes.
+  final String id;                  
+  final ProcessingType type;          // face or document 
+  final DateTime createdAt;           
+  final String originalPath;          // path to the captured/selected input image
+  final String outputPath;            // path to final result (image or PDF)
+  final String thumbnailPath;         // small preview for home grid 
+  final String? title;                
+  final int? fileSizeBytes;         
 
   const ProcessedItem({
     required this.id,
-    required this.type, 
+    required this.type,
     required this.createdAt,
-    required this.thumbnailPath,
+    required this.originalPath,
     required this.outputPath,
-    this.fileSizeBytes,
+    required this.thumbnailPath,
     this.title,
+    this.fileSizeBytes,
   });
 
+  // helper to check if we have before/after comparison possible
+  bool get hasBeforeAfter => originalPath.isNotEmpty && outputPath.isNotEmpty;
 }
-
