@@ -91,33 +91,31 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
 
   @override
   Future<ProcessedItem> processDocumentImage(String imagePath) async {
-    // Step 1: Detect text
-    final recognizedText = await _dataSource.detectText(imagePath);
 
-    // Step 2: Read image
+    // read image
     final bytes = await File(imagePath).readAsBytes();
     final image = img.decodeImage(bytes);
     if (image == null) {
       throw Exception('Failed to decode image');
     }
 
-    // Step 3: Apply contrast enhancement
+    // apply contrast enhancement
     final enhanced = img.adjustColor(
       image,
       contrast: 1.2,
       brightness: 1.1,
     );
 
-    // Step 4: Save enhanced image temporarily
+    // save enhanced image temporarily
     final tempPath = await _saveProcessedImage(enhanced, 'doc_temp');
 
-    // Step 5: Generate PDF
+    // generate PDF
     final pdfPath = await _generatePDF(tempPath);
 
-    // Step 6: Generate thumbnail
+    // generate thumbnail
     final thumbnailPath = await generateThumbnail(tempPath);
 
-    // Step 7: Create processed item
+    // create processed item
     final item = ProcessedItem(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       type: ProcessingType.document,
@@ -142,7 +140,7 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
     await _historyRepository.save(result);
   }
 
-  // Save processed image to permanent storage.
+  // save processed image to permanent storage
   Future<String> _saveProcessedImage(img.Image image, String prefix) async {
     final appDir = await getApplicationDocumentsDirectory();
     final outputsDir = Directory(path.join(appDir.path, 'outputs'));
@@ -159,15 +157,15 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
     return outputPath;
   }
 
-  /// Generate PDF from image.
+  // generate pdf from image
   Future<String> _generatePDF(String imagePath) async {
     final pdf = pw.Document();
 
-    // Read image
+    // read image
     final imageBytes = await File(imagePath).readAsBytes();
     final image = pw.MemoryImage(imageBytes);
 
-    // Add page with image
+    // add page with image
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
@@ -179,7 +177,7 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
       ),
     );
 
-    // Save PDF
+    // save pdf
     final appDir = await getApplicationDocumentsDirectory();
     final pdfsDir = Directory(path.join(appDir.path, 'pdfs'));
     if (!pdfsDir.existsSync()) {

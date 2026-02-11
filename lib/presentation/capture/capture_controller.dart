@@ -3,8 +3,6 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../routes/app_routes.dart';
 
-// Controller for the Image Capture screen.
-
 // Responsibilities:
 // - Handle choosing camera vs gallery
 // - Trigger camera/gallery plugins
@@ -12,12 +10,12 @@ import '../routes/app_routes.dart';
 class CaptureController extends GetxController {
   final ImagePicker _picker = ImagePicker();
 
-  // Pick image from camera.
+  // Pick image from camera
   Future<void> pickFromCamera() async {
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 85, // Compress slightly for performance
+        imageQuality: 85, 
         maxWidth: 1920,
         maxHeight: 1920,
       );
@@ -26,14 +24,14 @@ class CaptureController extends GetxController {
         _navigateToProcessing(image.path);
       } else {
         // si User cancelled camera
-        Get.back(); // Go back to home
+        Get.back(); 
       }
     } catch (e) {
       _handleError('Failed to capture image', e);
     }
   }
 
-  // Pick image from gallery.
+  // Pick image from gallery
   Future<void> pickFromGallery() async {
     try {
       final XFile? image = await _picker.pickImage(
@@ -47,14 +45,14 @@ class CaptureController extends GetxController {
         _navigateToProcessing(image.path);
       } else {
         // si User cancelled gallery picker
-        Get.back(); // Go back to home
+        Get.back();
       }
     } catch (e) {
       _handleError('Failed to pick image', e);
     }
   }
 
-  // Navigate to processing screen with selected image.
+  // Navigate to processing screen with selected image
   void _navigateToProcessing(String imagePath) {
     // Verify file exists
     final file = File(imagePath);
@@ -64,7 +62,7 @@ class CaptureController extends GetxController {
         'Selected image not found',
         snackPosition: SnackPosition.BOTTOM,
       );
-      Get.back(); // Go back to home
+      Get.back(); 
       return;
     }
 
@@ -87,7 +85,6 @@ class CaptureController extends GetxController {
       snackPosition: SnackPosition.BOTTOM,
     );
 
-    // Go back to home
     Get.back();
   }
 }

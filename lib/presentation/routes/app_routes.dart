@@ -1,4 +1,3 @@
-/// Central place for all route names used in the app.
 abstract class AppRoutes {
   static const String home = '/';
   static const String capture = '/capture';

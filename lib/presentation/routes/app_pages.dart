@@ -11,8 +11,6 @@ import '../result/result_binding.dart';
 import '../result/result_page.dart';
 import 'app_routes.dart';
 
-// Navigation between screens
-
 class AppPages {
   static final List<GetPage<dynamic>> pages = <GetPage<dynamic>>[
     GetPage<HomePage>(
@@ -45,8 +43,6 @@ class AppPages {
       binding: HistoryDetailBinding(),
     ),
 
-    // The remaining routes (capture, processing, result, history detail)
-    // will be added here as we implement those features.
   ];
 }
 

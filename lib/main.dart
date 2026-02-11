@@ -6,17 +6,17 @@ import 'presentation/routes/app_pages.dart';
 import 'presentation/routes/app_routes.dart';
 
 Future<void> main() async {
-  // Ensure bindings are initialized before we use platform channels or plugins.
+  // initialize bindings before use platform channels or plugins
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Hive for local storage.
+  // initialize Hive for local storage
   await Hive.initFlutter();
   await Hive.openBox<Map<dynamic, dynamic>>(HistoryStorageKeys.boxName);
 
   runApp(const ImageFlowApp());
 }
 
-/// Root widget for the ImageFlow application.
+// router
 class ImageFlowApp extends StatelessWidget {
   const ImageFlowApp({super.key});
 
