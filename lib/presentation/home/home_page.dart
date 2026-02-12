@@ -6,7 +6,6 @@ import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import 'home_controller.dart';
 
-// Home screen displaying history of processed images.
 class HomePage extends GetView<HomeController> {
   const HomePage({super.key});
 
@@ -44,7 +43,7 @@ class HomePage extends GetView<HomeController> {
     );
   }
 
-  // Empty state when no history exists.
+  // Empty state when no history exists
   Widget _buildEmptyState() {
     return Center(
       child: Column(
@@ -76,7 +75,7 @@ class HomePage extends GetView<HomeController> {
     );
   }
 
-  // Grid layout of processed items.
+  // Grid layout of processed items
   Widget _buildHistoryGrid() {
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -101,7 +100,7 @@ class HomePage extends GetView<HomeController> {
   }
 }
 
-// Individual history card widget.
+// history card widget
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.item,
@@ -150,7 +149,6 @@ class _HistoryCard extends StatelessWidget {
                   _buildTypeBadge(),
                   const SizedBox(height: 8),
 
-                  // Date
                   Text(
                     _formatDate(item.createdAt),
                     style: TextStyle(
@@ -167,7 +165,7 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 
-  // Build thumbnail image with fallback.
+  // build thumbnail image
   Widget _buildThumbnail() {
     return Image.file(
       File(item.thumbnailPath),
@@ -190,7 +188,7 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 
-  // Build processing type badge.
+  // Build processing type badge
   Widget _buildTypeBadge() {
     final isFace = item.type == ProcessingType.face;
     return Container(
@@ -241,7 +239,7 @@ class _HistoryCard extends StatelessWidget {
     }
   }
 
-  /// Show delete confirmation dialog.
+  // delete confirmation dialog
   void _showDeleteDialog(BuildContext context) {
     Get.dialog(
       AlertDialog(

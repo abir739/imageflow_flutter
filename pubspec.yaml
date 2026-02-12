@@ -47,6 +47,7 @@ dependencies:
   google_mlkit_text_recognition: ^0.15.1
   image: ^4.5.0
   pdf: ^3.11.3
+  open_file: ^3.5.11
 
 dev_dependencies:
   flutter_test:
