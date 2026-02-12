@@ -1,0 +1,15 @@
+(vendredi) Pour moi : si j’ai le temps après le travail, à faire :   lib/core for Shared utilities + presentation/widgets   !!!!
+
+créer lib/core pour les utilitaires partagés ainsi que presentation/widgets, 
+
+afin de pouvoir ensuite gérer l’état d’erreur, l’état vide, le format de date pour l’affichage et la barre de notification.
+
+
+
+
+(Samedi) Pour moi :  À FAIRE :
+
+1/ Tester l'ensemble du code en profondeur : tests de bout en bout
+2/ Revue et nettoyage du code
+3/ Si j'ai le temps, ajouter une fonctionnalité bonus ; sinon, ce n'est pas nécessaire. L'important, c'est la performance, une architecture propre et la qualité du code
+4/ Ce n'est pas grave si je ne fais pas la fonctionnalité bonus.

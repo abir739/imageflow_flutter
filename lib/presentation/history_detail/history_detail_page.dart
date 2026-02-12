@@ -1,26 +1,300 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
+import '../../domain/entities/processing_type.dart';
 import 'history_detail_controller.dart';
 
-/// Skeleton screen for viewing a single history item in detail.
 class HistoryDetailPage extends GetView<HistoryDetailController> {
   const HistoryDetailPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF050816),
       appBar: AppBar(
-        title: const Text('History Detail'),
+        backgroundColor: const Color(0xFF050816),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Get.back(),
+        ),
+        title: Obx(() {
+          final item = controller.item.value;
+          return Text(
+            item?.title ?? 'Details',
+            style: const TextStyle(color: Colors.white),
+          );
+        }),
         centerTitle: true,
+        actions: [
+          // delete button
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.white),
+            onPressed: controller.showDeleteConfirmation,
+          ),
+        ],
       ),
-      body: const Center(
-        child: Text(
-          'History Detail Screen (skeleton)',
-          style: TextStyle(color: Colors.white),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFFEC4899),
+            ),
+          );
+        }
+
+        if (controller.item.value == null) {
+          return _buildErrorState();
+        }
+
+        final item = controller.item.value!;
+
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // content image or pdf
+              _buildMainContent(item),
+
+              const SizedBox(height: 24),
+
+              // metadata section
+              _buildMetadataSection(item),
+
+              const SizedBox(height: 24),
+
+              // actions section
+              if (item.type == ProcessingType.document)
+                _buildActionsSection(),
+
+              const SizedBox(height: 24),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  //content : image or pdf icon
+  Widget _buildMainContent(item) {
+    if (item.type == ProcessingType.face) {
+      // show processed image
+      return Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(
+            File(item.outputPath),
+            fit: BoxFit.contain,
+          ),
+        ),
+      );
+    } else {
+      // show pdf icon
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(48.0),
+          child: Container(
+            padding: const EdgeInsets.all(48),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEC4899).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: const Color(0xFFEC4899).withOpacity(0.3),
+                width: 2,
+              ),
+            ),
+            child: const Icon(
+              Icons.picture_as_pdf,
+              size: 100,
+              color: Color(0xFFEC4899),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  // metadata section + details
+  Widget _buildMetadataSection(item) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E1E2E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.1),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Details',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Processing type
+            _MetadataRow(
+              icon: Icons.category_outlined,
+              label: 'Type',
+              value: item.type == ProcessingType.face
+                  ? 'Face Processing'
+                  : 'Document Scan',
+            ),
+
+            const SizedBox(height: 12),
+
+            // Date
+            _MetadataRow(
+              icon: Icons.calendar_today_outlined,
+              label: 'Date',
+              value: controller.formattedDate,
+            ),
+
+            const SizedBox(height: 12),
+
+            // file size
+            _MetadataRow(
+              icon: Icons.storage_outlined,
+              label: 'Size',
+              value: controller.formattedFileSize,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // actions for documents
+  Widget _buildActionsSection() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: ElevatedButton.icon(
+        onPressed: controller.openPDF,
+        icon: const Icon(Icons.open_in_new, color: Colors.white),
+        label: const Text(
+          'Open in PDF Viewer',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFEC4899),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // error state
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 80,
+              color: Colors.red.withOpacity(0.8),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Item Not Found',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              controller.errorMessage.value,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.7),
+                fontSize: 14,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32),
+            ElevatedButton(
+              onPressed: () => Get.back(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEC4899),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
+              ),
+              child: const Text('Go Back'),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+// metadata row widget
+class _MetadataRow extends StatelessWidget {
+  const _MetadataRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 20,
+          color: const Color(0xFFEC4899),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 14,
+                ),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
