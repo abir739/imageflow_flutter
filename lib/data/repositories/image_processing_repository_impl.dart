@@ -1,15 +1,16 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:image/image.dart' as img;
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../../domain/repositories/history_repository.dart';
 import '../../domain/repositories/image_processing_repository.dart';
 import '../datasources/image_processing_data_source.dart';
-
 
 class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
   ImageProcessingRepositoryImpl(
@@ -26,28 +27,27 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
   }
 
   @override
-  Future<ProcessedItem> processFaceImage(String imagePath) async {
-    // Step 1: Detect faces
-    final faces = await _dataSource.detectFaces(imagePath);
+  Future<List<Face>> detectFaces(String imagePath) async {
+    return _dataSource.detectFaces(imagePath);
+  }
+
+  @override
+  Future<String> applyBwFilterToFaces(String imagePath, List<Face> faces) async {
     if (faces.isEmpty) {
       throw Exception('No faces detected in image');
     }
-
-    // Step 2: Read original image
+    // read original image
     final bytes = await File(imagePath).readAsBytes();
     final originalImage = img.decodeImage(bytes);
     if (originalImage == null) {
       throw Exception('Failed to decode image');
     }
-
-    // Step 3: Create a copy for composite
+    // create a copy for composite
     img.Image compositeImage = img.Image.from(originalImage);
-
-    // Step 4: Process each face
+    // process each face
     for (final face in faces) {
       final boundingBox = face.boundingBox;
-
-      // Crop face region
+      // crop face region
       final faceImage = img.copyCrop(
         originalImage,
         x: boundingBox.left.toInt(),
@@ -55,11 +55,9 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
         width: boundingBox.width.toInt(),
         height: boundingBox.height.toInt(),
       );
-
-      // Apply grayscale to face
+      // apply grayscale to face
       final grayscaleFace = img.grayscale(faceImage);
-
-      // Composite grayscale face back onto the image
+      // composite grayscale face back onto the image
       img.compositeImage(
         compositeImage,
         grayscaleFace,
@@ -67,67 +65,39 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
         dstY: boundingBox.top.toInt(),
       );
     }
-
-    // Step 5: Save composite result
+    // save composite result
     final outputPath = await _saveProcessedImage(compositeImage, 'face');
-
-    // Step 6: Generate thumbnail
-    final thumbnailPath = await generateThumbnail(outputPath);
-
-    // Step 7: Create processed item
-    final item = ProcessedItem(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      type: ProcessingType.face,
-      createdAt: DateTime.now(),
-      originalPath: imagePath,
-      outputPath: outputPath,
-      thumbnailPath: thumbnailPath,
-      title: 'Face Processed',
-      fileSizeBytes: await File(outputPath).length(),
-    );
-
-    return item;
+    return outputPath;
   }
 
   @override
-  Future<ProcessedItem> processDocumentImage(String imagePath) async {
+  Future<Rect?> detectDocumentBoundaries(String imagePath) async {
+    return _dataSource.getDocumentBoundaries(imagePath);
+  }
 
-    // read image
+  @override
+  Future<String> cropImage(String imagePath, Rect boundaries) async {
+    return _dataSource.cropImage(
+      imagePath,
+      boundaries.left.toInt(),
+      boundaries.top.toInt(),
+      boundaries.width.toInt(),
+      boundaries.height.toInt(),
+    );
+  }
+
+  @override
+  Future<String> enhanceContrast(String imagePath) async {
     final bytes = await File(imagePath).readAsBytes();
     final image = img.decodeImage(bytes);
-    if (image == null) {
-      throw Exception('Failed to decode image');
-    }
+    if (image == null) throw Exception('Failed to decode image');
+    final enhanced = img.adjustColor(image, contrast: 1.5, brightness: 1.1);
+    return _saveProcessedImage(enhanced, 'doc_enhanced');
+  }
 
-    // apply contrast enhancement
-    final enhanced = img.adjustColor(
-      image,
-      contrast: 1.2,
-      brightness: 1.1,
-    );
-
-    // save enhanced image temporarily
-    final tempPath = await _saveProcessedImage(enhanced, 'doc_temp');
-
-    // generate PDF
-    final pdfPath = await _generatePDF(tempPath);
-
-    // generate thumbnail
-    final thumbnailPath = await generateThumbnail(tempPath);
-
-    // create processed item
-    final item = ProcessedItem(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      type: ProcessingType.document,
-      createdAt: DateTime.now(),
-      originalPath: imagePath,
-      outputPath: pdfPath,
-      thumbnailPath: thumbnailPath,
-      title: 'Document Scan',
-      fileSizeBytes: await File(pdfPath).length(),
-    );
-
-    return item;
+  @override
+  Future<String> generatePdf(String imagePath) async {
+    return _generatePDF(imagePath);
   }
 
   @override
@@ -140,58 +110,49 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
     await _historyRepository.save(result);
   }
 
-  // save processed image to permanent storage
+  // Legacy methods (throw if called, since refactored)
+  @override
+  Future<ProcessedItem> processFaceImage(String imagePath) async {
+    throw UnimplementedError('Use granular face methods');
+  }
+
+  @override
+  Future<ProcessedItem> processDocumentImage(String imagePath) async {
+    throw UnimplementedError('Use granular document methods');
+  }
+
+  // helper: save processed image
   Future<String> _saveProcessedImage(img.Image image, String prefix) async {
     final appDir = await getApplicationDocumentsDirectory();
     final outputsDir = Directory(path.join(appDir.path, 'outputs'));
-    if (!outputsDir.existsSync()) {
-      outputsDir.createSync(recursive: true);
-    }
-
+    if (!outputsDir.existsSync()) outputsDir.createSync(recursive: true);
     final outputPath = path.join(
       outputsDir.path,
       '${prefix}_${DateTime.now().millisecondsSinceEpoch}.jpg',
     );
-
     await File(outputPath).writeAsBytes(img.encodeJpg(image, quality: 90));
     return outputPath;
   }
 
-  // generate pdf from image
+  // helper: generate PDF
   Future<String> _generatePDF(String imagePath) async {
     final pdf = pw.Document();
-
-    // read image
     final imageBytes = await File(imagePath).readAsBytes();
     final image = pw.MemoryImage(imageBytes);
-
-    // add page with image
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        build: (context) {
-          return pw.Center(
-            child: pw.Image(image, fit: pw.BoxFit.contain),
-          );
-        },
+        build: (context) => pw.Center(child: pw.Image(image, fit: pw.BoxFit.contain)),
       ),
     );
-
-    // save pdf
     final appDir = await getApplicationDocumentsDirectory();
     final pdfsDir = Directory(path.join(appDir.path, 'pdfs'));
-    if (!pdfsDir.existsSync()) {
-      pdfsDir.createSync(recursive: true);
-    }
-
+    if (!pdfsDir.existsSync()) pdfsDir.createSync(recursive: true);
     final pdfPath = path.join(
       pdfsDir.path,
       'doc_${DateTime.now().millisecondsSinceEpoch}.pdf',
     );
-
-    final file = File(pdfPath);
-    await file.writeAsBytes(await pdf.save());
-
+    await File(pdfPath).writeAsBytes(await pdf.save());
     return pdfPath;
   }
 }

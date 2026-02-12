@@ -1,3 +1,4 @@
+import 'dart:io';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/repositories/history_repository.dart';
 import '../datasources/history_local_data_source.dart';
@@ -24,6 +25,19 @@ class HistoryRepositoryImpl implements HistoryRepository {
 
   @override
   Future<void> delete(String id) async {
+    final item = await getById(id);
+    if (item != null) {
+      // delete associated files
+      try {
+        await File(item.originalPath).delete();
+      } catch (_) {}
+      try {
+        await File(item.outputPath).delete();
+      } catch (_) {}
+      try {
+        await File(item.thumbnailPath).delete();
+      } catch (_) {}
+    }
     await _localDataSource.delete(id);
   }
 

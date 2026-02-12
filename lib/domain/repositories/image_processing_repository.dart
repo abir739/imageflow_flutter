@@ -1,22 +1,29 @@
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'dart:ui'; // For Rect
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 
-
 abstract class ImageProcessingRepository {
-  // Detect content type (face or document) in an image
+  // detect content type face or doc in an image
   Future<ProcessingType> detectContentType(String imagePath);
 
-  // Process image with face detection and B&W filter
-  // Returns path to the processed image
-  Future<ProcessedItem> processFaceImage(String imagePath);
+  // face-specific methods
+  Future<List<Face>> detectFaces(String imagePath);
+  Future<String> applyBwFilterToFaces(String imagePath, List<Face> faces);
 
-  // Process image as a document scan and generate PDF
-  // Returns path to the generated PDF
-  Future<ProcessedItem> processDocumentImage(String imagePath);
+  // document-specific methods
+  Future<Rect?> detectDocumentBoundaries(String imagePath);
+  Future<String> cropImage(String imagePath, Rect boundaries);
+  Future<String> enhanceContrast(String imagePath);
+  Future<String> generatePdf(String imagePath);
 
-  // Generate thumbnail from an image
+  // Common
   Future<String> generateThumbnail(String imagePath);
 
   // Save processed item to storage and history
   Future<void> saveProcessingResult(ProcessedItem result);
+
+
+  Future<ProcessedItem> processFaceImage(String imagePath);
+  Future<ProcessedItem> processDocumentImage(String imagePath);
 }

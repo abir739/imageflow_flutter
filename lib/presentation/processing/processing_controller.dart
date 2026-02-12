@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:get/get.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_status.dart';
@@ -5,14 +6,13 @@ import '../../domain/entities/processing_type.dart';
 import '../../domain/repositories/image_processing_repository.dart';
 import '../routes/app_routes.dart';
 
-
 // Orchestrates the image processing pipeline and updates UI with progress
 class ProcessingController extends GetxController {
   ProcessingController(this._repository);
 
   final ImageProcessingRepository _repository;
 
-  // Reactive state
+  // reactive state
   final Rx<ProcessingStatus> status = ProcessingStatus.idle.obs;
   final RxString imagePath = ''.obs;
   final RxString errorMessage = ''.obs;
@@ -20,12 +20,10 @@ class ProcessingController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    
     // get image path from navigation arguments
     final args = Get.arguments as Map<String, dynamic>?;
     if (args != null && args.containsKey('imagePath')) {
       imagePath.value = args['imagePath'] as String;
-
       // start processing automatically
       processImage();
     } else {
@@ -34,33 +32,79 @@ class ProcessingController extends GetxController {
     }
   }
 
-  // main processing method
+  // Main processing method
   Future<void> processImage() async {
     try {
       // 1: Detect content type
       status.value = ProcessingStatus.detectingContentType;
       await Future.delayed(const Duration(milliseconds: 500));
-      
       final type = await _repository.detectContentType(imagePath.value);
 
-      // 2: Process based on detected type
-      final ProcessedItem result;
-      
-      // processing as face
+      ProcessedItem result;
+
       if (type == ProcessingType.face) {
+        // Face flow
         status.value = ProcessingStatus.detectingFaces;
         await Future.delayed(const Duration(milliseconds: 500));
-        result = await _repository.processFaceImage(imagePath.value);
-      } else {
+        final faces = await _repository.detectFaces(imagePath.value);
 
-        // document or unknown → process as document
-        // for unkown type i will do process as doc, just for now, if i  have more time, i will add state widget or different process
+        status.value = ProcessingStatus.croppingFaces; // Combined with filters in method
+        await Future.delayed(const Duration(milliseconds: 500));
+
+        status.value = ProcessingStatus.applyingFilters;
+        await Future.delayed(const Duration(milliseconds: 500));
+        final processedPath = await _repository.applyBwFilterToFaces(imagePath.value, faces);
+
+        final thumbnailPath = await _repository.generateThumbnail(processedPath);
+
+        result = ProcessedItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          type: ProcessingType.face,
+          createdAt: DateTime.now(),
+          originalPath: imagePath.value,
+          outputPath: processedPath,
+          thumbnailPath: thumbnailPath,
+          title: 'Face Processed',
+          fileSizeBytes: await File(processedPath).length(),
+        );
+      } else {
+        // Document flow (or unknown ,treat as document, for now)
         status.value = ProcessingStatus.detectingDocumentEdges;
         await Future.delayed(const Duration(milliseconds: 500));
-        result = await _repository.processDocumentImage(imagePath.value);
+        final boundaries = await _repository.detectDocumentBoundaries(imagePath.value);
+
+        String croppedPath = imagePath.value;
+        if (boundaries != null) {
+          croppedPath = await _repository.cropImage(imagePath.value, boundaries);
+        }
+
+        status.value = ProcessingStatus.applyingPerspectiveCorrection;
+        await Future.delayed(const Duration(milliseconds: 500));
+        String correctedPath = croppedPath;
+
+        status.value = ProcessingStatus.enhancingContrast;
+        await Future.delayed(const Duration(milliseconds: 500));
+        final enhancedPath = await _repository.enhanceContrast(correctedPath);
+
+        status.value = ProcessingStatus.generatingPdf;
+        await Future.delayed(const Duration(milliseconds: 500));
+        final pdfPath = await _repository.generatePdf(enhancedPath);
+
+        final thumbnailPath = await _repository.generateThumbnail(enhancedPath);
+
+        result = ProcessedItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          type: ProcessingType.document,
+          createdAt: DateTime.now(),
+          originalPath: imagePath.value,
+          outputPath: pdfPath,
+          thumbnailPath: thumbnailPath,
+          title: 'Document Scan',
+          fileSizeBytes: await File(pdfPath).length(),
+        );
       }
 
-      // 3: save to history
+      // 3: Save to history
       status.value = ProcessingStatus.savingResult;
       await _repository.saveProcessingResult(result);
 
@@ -68,26 +112,22 @@ class ProcessingController extends GetxController {
       status.value = ProcessingStatus.completed;
       await Future.delayed(const Duration(milliseconds: 500));
 
-      // 5: navigate to result screen
+      // 5: Navigate to result screen
       _navigateToResult(result);
-      
     } catch (e) {
       errorMessage.value = e.toString();
       status.value = ProcessingStatus.error;
-      
-      // Show error and go back
       Get.snackbar(
         'Processing Failed',
         errorMessage.value,
         snackPosition: SnackPosition.BOTTOM,
       );
-      
       await Future.delayed(const Duration(seconds: 2));
       Get.back();
     }
   }
 
-  // navigate to result screen with processed item
+  // Navigate to result screen with processed item
   void _navigateToResult(ProcessedItem item) {
     Get.offNamed(
       AppRoutes.result,
