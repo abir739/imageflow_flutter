@@ -12,6 +12,7 @@ class ProcessedItemModel {
   final String thumbnailPath;
   final String? title;
   final int? fileSizeBytes;
+  final String? extractedText;
 
   ProcessedItemModel({
     required this.id,
@@ -22,6 +23,7 @@ class ProcessedItemModel {
     required this.thumbnailPath,
     this.title,
     this.fileSizeBytes,
+    this.extractedText,
   });
 
   // De domain entity vers model 
@@ -35,6 +37,8 @@ class ProcessedItemModel {
       thumbnailPath: entity.thumbnailPath,
       title: entity.title,
       fileSizeBytes: entity.fileSizeBytes,
+      extractedText:entity.extractedText,
+
     );
   }
 
@@ -49,6 +53,7 @@ class ProcessedItemModel {
       thumbnailPath: thumbnailPath,
       title: title,
       fileSizeBytes: fileSizeBytes,
+      extractedText: extractedText,
     );
   }
 
@@ -63,6 +68,7 @@ class ProcessedItemModel {
       'thumbnailPath': thumbnailPath,
       'title': title,
       'fileSizeBytes': fileSizeBytes,
+      'extractedText': extractedText,
     };
   }
 
@@ -80,6 +86,7 @@ class ProcessedItemModel {
       thumbnailPath: map['thumbnailPath'] as String,
       title: map['title'] as String?,
       fileSizeBytes: map['fileSizeBytes'] as int?,
+      extractedText: map['extractedText'] as String?,
     );
   }
 }

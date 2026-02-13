@@ -8,7 +8,8 @@ class ProcessedItem {
   final String outputPath;            // path to final result (image or PDF)
   final String thumbnailPath;         // small preview for home grid 
   final String? title;                
-  final int? fileSizeBytes;         
+  final int? fileSizeBytes;
+  final String? extractedText;         
 
   const ProcessedItem({
     required this.id,
@@ -19,8 +20,12 @@ class ProcessedItem {
     required this.thumbnailPath,
     this.title,
     this.fileSizeBytes,
+    this.extractedText,
   });
 
   // helper to check if we have before/after comparison possible
   bool get hasBeforeAfter => originalPath.isNotEmpty && outputPath.isNotEmpty;
+
+ // helper to check if we have extracted text ou non
+  bool get hasExtractedText => extractedText != null && extractedText!.isNotEmpty;
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../domain/entities/processing_type.dart';
 import 'result_controller.dart';
+import 'widgets/ocr_text_display.dart';
 
 class ResultPage extends GetView<ResultController> {
   const ResultPage({super.key});
@@ -29,26 +30,28 @@ class ResultPage extends GetView<ResultController> {
         }),
         centerTitle: true,
       ),
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFFEC4899),
-            ),
-          );
-        }
-
-        if (controller.item.value == null) {
-          return _buildErrorState();
-        }
-
-        final item = controller.item.value!;
-
-        // Show appropriate result based on type
-        return item.type == ProcessingType.face
-            ? _buildFaceResult(item)
-            : _buildDocumentResult(item);
-      }),
+      body: SafeArea(
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFFEC4899),
+              ),
+            );
+          }
+        
+          if (controller.item.value == null) {
+            return _buildErrorState();
+          }
+        
+          final item = controller.item.value!;
+        
+          // Show appropriate result based on type
+          return item.type == ProcessingType.face
+              ? _buildFaceResult(item)
+              : _buildDocumentResult(item);
+        }),
+      ),
     );
   }
 
@@ -56,6 +59,7 @@ class ResultPage extends GetView<ResultController> {
   Widget _buildFaceResult(item) {
     return Column(
       children: [
+
         // Before/After toggle
         Padding(
           padding: const EdgeInsets.all(16.0),
@@ -140,113 +144,146 @@ class ResultPage extends GetView<ResultController> {
     );
   }
 
-  // Document processing + PDF preview
+  // document processing + PDF preview + OCR Text 
   Widget _buildDocumentResult(item) {
-    return Column(
-      children: [
-        // PDF icon and info
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEC4899).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFFEC4899).withOpacity(0.3),
-                      width: 2,
+    return SingleChildScrollView( 
+      child: Column(
+        children: [
+          // PDF icon and info
+          SizedBox(
+            height: 400, 
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(32),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEC4899).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: const Color(0xFFEC4899).withOpacity(0.3),
+                        width: 2,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.picture_as_pdf,
+                      size: 80,
+                      color: Color(0xFFEC4899),
                     ),
                   ),
-                  child: const Icon(
-                    Icons.picture_as_pdf,
-                    size: 80,
-                    color: Color(0xFFEC4899),
-                  ),
-                ),
 
-                const SizedBox(height: 24),
-                Text(
-                  item.title ?? 'Document Scan',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                // File info
-                if (item.fileSizeBytes != null)
+                  const SizedBox(height: 24),
                   Text(
-                    '${(item.fileSizeBytes! / 1024).toStringAsFixed(1)} KB',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
-                      fontSize: 14,
+                    item.title ?? 'Document Scan',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
+
+                  const SizedBox(height: 8),
+
+                  // File info
+                  if (item.fileSizeBytes != null)
+                    Text(
+                      '${(item.fileSizeBytes! / 1024).toStringAsFixed(1)} KB',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.6),
+                        fontSize: 14,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          // OCR Text Display Section
+          if (item.hasExtractedText)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Extracted Text',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 300, 
+                    child: OcrTextDisplay(
+                      extractedText: item.extractedText!,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+
+          // Buttons
+          
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              children: [
+                
+                // Open PDF button
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: controller.openPDF,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      side: const BorderSide(color: Color(0xFFEC4899)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Open PDF',
+                      style: TextStyle(
+                        color: Color(0xFFEC4899),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: controller.done,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEC4899),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-
-        // Buttons
-        Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            children: [
-              // Open PDF button
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: controller.openPDF,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: const BorderSide(color: Color(0xFFEC4899)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Open PDF',
-                    style: TextStyle(
-                      color: Color(0xFFEC4899),
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: controller.done,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEC4899),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

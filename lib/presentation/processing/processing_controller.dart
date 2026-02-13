@@ -92,6 +92,10 @@ class ProcessingController extends GetxController {
 
         final thumbnailPath = await _repository.generateThumbnail(enhancedPath);
 
+status.value = ProcessingStatus.extractingText;
+await Future.delayed(const Duration(milliseconds: 300));
+final extractedText = await _repository.extractText(enhancedPath);
+
         result = ProcessedItem(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           type: ProcessingType.document,
@@ -101,6 +105,7 @@ class ProcessingController extends GetxController {
           thumbnailPath: thumbnailPath,
           title: 'Document Scan',
           fileSizeBytes: await File(pdfPath).length(),
+            extractedText: extractedText, 
         );
       }
 

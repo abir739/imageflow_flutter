@@ -155,4 +155,11 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
     await File(pdfPath).writeAsBytes(await pdf.save());
     return pdfPath;
   }
+
+    @override
+  Future<String> extractText(String imagePath) async {
+    final recognizedText = await _dataSource.detectText(imagePath);
+    return recognizedText.text; // ML Kit already gives us the full text
+  }
+  
 }

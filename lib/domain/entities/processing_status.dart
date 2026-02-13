@@ -9,6 +9,7 @@ enum ProcessingStatus {
   applyingPerspectiveCorrection,
   enhancingContrast,
   generatingPdf,
+  extractingText,
   savingResult,
   completed,
   error,
@@ -36,6 +37,8 @@ extension ProcessingStatusExtension on ProcessingStatus {
         return 'Enhancing contrast...';
       case ProcessingStatus.generatingPdf:
         return 'Generating PDF...';
+      case ProcessingStatus.extractingText:
+        return 'Extracting text...';
       case ProcessingStatus.savingResult:
         return 'Saving result...';
       case ProcessingStatus.completed:

@@ -26,4 +26,7 @@ abstract class ImageProcessingRepository {
 
   Future<ProcessedItem> processFaceImage(String imagePath);
   Future<ProcessedItem> processDocumentImage(String imagePath);
+
+// methode to extract text from document file
+   Future<String> extractText(String imagePath);
 }
