@@ -76,28 +76,27 @@ class HomePage extends GetView<HomeController> {
   }
 
   // Grid layout of processed items
-  Widget _buildHistoryGrid() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 0.85,
-        ),
-        itemCount: controller.items.length,
-        itemBuilder: (context, index) {
-          final item = controller.items[index];
-          return _HistoryCard(
-            item: item,
-            onTap: () => controller.navigateToDetail(item.id),
-            onDelete: () => controller.deleteItem(item.id),
-          );
-        },
+Widget _buildHistoryGrid() {
+  return Padding(
+    padding: const EdgeInsets.all(16.0),
+    child: GridView.builder(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 16,
+        mainAxisSpacing: 16,
+        childAspectRatio: 0.85,
       ),
-    );
-  }
+      itemCount: controller.items.length,
+      itemBuilder: (context, index) {
+        final item = controller.items[index];
+        return _HistoryCard(
+          item: item,
+          onTap: () => controller.navigateToDetail(item.id),
+        );
+      },
+    ),
+  );
+}
 }
 
 // history card widget
@@ -105,18 +104,19 @@ class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.item,
     required this.onTap,
-    required this.onDelete,
   });
 
   final ProcessedItem item;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
+    // Get controller to access delete method
+    final controller = Get.find<HomeController>();
+    
     return GestureDetector(
       onTap: onTap,
-      onLongPress: () => _showDeleteDialog(context),
+      onLongPress: () => controller.showDeleteConfirmation(item.id),
       child: Container(
         decoration: BoxDecoration(
           color: const Color(0xFF1E1E2E),
@@ -239,36 +239,5 @@ class _HistoryCard extends StatelessWidget {
     }
   }
 
-  // delete confirmation dialog
-  void _showDeleteDialog(BuildContext context) {
-    Get.dialog(
-      AlertDialog(
-        backgroundColor: const Color(0xFF1E1E2E),
-        title: const Text(
-          'Delete Item',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          'Are you sure you want to delete this item?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              onDelete();
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
+  
 }

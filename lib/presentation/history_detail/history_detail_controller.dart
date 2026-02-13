@@ -100,55 +100,60 @@ class HistoryDetailController extends GetxController {
 
   // delete item and go back
   Future<void> deleteItem() async {
-    if (item.value == null) return;
+  if (item.value == null) return;
 
-    try {
-      await _repository.delete(item.value!.id);
-      Get.back(); 
-      Get.snackbar(
-        'Deleted',
-        'Item removed from history',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to delete: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
-  // Show delete confirmation dialog
-  void showDeleteConfirmation() {
-    Get.dialog(
-      AlertDialog(
-        backgroundColor: const Color(0xFF1E1E2E),
-        title: const Text(
-          'Delete Item',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          'Are you sure you want to delete this item?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back(); 
-              deleteItem();
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  try {
+    final itemId = item.value!.id;
+    await _repository.delete(itemId);
+    
+    // Navigate back first
+    Get.back();
+    
+    // Show success message after navigation
+    Get.snackbar(
+      'Deleted',
+      'Item removed from history',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+  } catch (e) {
+    Get.snackbar(
+      'Error',
+      'Failed to delete: $e',
+      snackPosition: SnackPosition.BOTTOM,
     );
   }
+}
+
+  // Show delete confirmation dialog
+ void showDeleteConfirmation() {
+  Get.dialog(
+    AlertDialog(
+      backgroundColor: const Color(0xFF1E1E2E),
+      title: const Text(
+        'Delete Item',
+        style: TextStyle(color: Colors.white),
+      ),
+      content: const Text(
+        'Are you sure you want to delete this item?',
+        style: TextStyle(color: Colors.white70),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Get.back(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () async {
+            Get.back(); // Close dialog
+            await deleteItem(); // Then delete and navigate
+          },
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.red,
+          ),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+}
 }
