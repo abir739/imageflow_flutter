@@ -48,31 +48,80 @@ class ImageProcessingDataSource {
     return await _textRecognizer.processImage(inputImage);
   }
 
-  // estimate doc boundaries using union of text bounding boxes, simple edge detection via content
-  Future<Rect?> getDocumentBoundaries(String imagePath) async {
-    final recognizedText = await detectText(imagePath);
-    if (recognizedText.blocks.isEmpty) return null;
 
-    int left = recognizedText.blocks.map((b) => b.boundingBox.left.toInt()).reduce(math.min);
-    int top = recognizedText.blocks.map((b) => b.boundingBox.top.toInt()).reduce(math.min);
-    int right = recognizedText.blocks.map((b) => b.boundingBox.right.toInt()).reduce(math.max);
-    int bottom = recognizedText.blocks.map((b) => b.boundingBox.bottom.toInt()).reduce(math.max);
-
-    // add padding
-    const padding = 20;
-    left = math.max(0, left - padding);
-    top = math.max(0, top - padding);
-
-    // Clamp to image size
-    final bytes = await File(imagePath).readAsBytes();
-    final image = img.decodeImage(bytes);
-    if (image == null) return null;
-    right = math.min(image.width, right + padding);
-    bottom = math.min(image.height, bottom + padding);
-
-    return Rect.fromLTRB(left.toDouble(), top.toDouble(), right.toDouble(), bottom.toDouble());
+  // estimate doc boundaries using union of text bounding boxes with intelligent padding
+Future<Rect?> getDocumentBoundaries(String imagePath) async {
+  final recognizedText = await detectText(imagePath);
+  
+  // Early return if no text detected (not a document)
+  if (recognizedText.blocks.isEmpty) {
+    return null;
   }
 
+  // Find outermost text boundaries
+  int left = recognizedText.blocks.map((b) => b.boundingBox.left.toInt()).reduce(math.min);
+  int top = recognizedText.blocks.map((b) => b.boundingBox.top.toInt()).reduce(math.min);
+  int right = recognizedText.blocks.map((b) => b.boundingBox.right.toInt()).reduce(math.max);
+  int bottom = recognizedText.blocks.map((b) => b.boundingBox.bottom.toInt()).reduce(math.max);
+
+  // get original image dimensions for context-aware padding
+  final bytes = await File(imagePath).readAsBytes();
+  final image = img.decodeImage(bytes);
+  if (image == null) return null;
+  
+  final imageWidth = image.width;
+  final imageHeight = image.height;
+  
+  // Calculate document dimensions
+  final docWidth = right - left;
+  final docHeight = bottom - top;
+  
+  // Validate document size
+  if (docWidth < 100 || docHeight < 100) {
+    return null;
+  }
+
+  // INTELLIGENT PADDING STRATEGY:
+  // - Use 8-12% of document size for padding (not fixed pixels)
+  // - Minimum 30px padding to preserve margins
+  // - Maximum 15% of image dimension to avoid over-cropping
+  double calculatePadding(int dimension, int docSize, int imageSize) {
+
+    // Base padding: 10% of document size
+    double padding = docSize * 0.10;
+    
+    // minimum padding for small documents
+    padding = math.max(padding, 30.0);
+    
+    // Cap padding to avoid excessive cropping
+    padding = math.min(padding, imageSize * 0.15);
+    
+    return padding;
+  }
+
+  final leftPadding = calculatePadding(left, docWidth, imageWidth);
+  final topPadding = calculatePadding(top, docHeight, imageHeight);
+  final rightPadding = calculatePadding(imageWidth - right, docWidth, imageWidth);
+  final bottomPadding = calculatePadding(imageHeight - bottom, docHeight, imageHeight);
+
+  // apply padding with bounds checking
+  left = math.max(0, left - leftPadding.toInt());
+  top = math.max(0, top - topPadding.toInt());
+  right = math.min(imageWidth, right + rightPadding.toInt());
+  bottom = math.min(imageHeight, bottom + bottomPadding.toInt());
+
+  // final validation: ensure meaningful crop area
+  if ((right - left) < 50 || (bottom - top) < 50) {
+    return null;
+  }
+
+  return Rect.fromLTRB(
+    left.toDouble(), 
+    top.toDouble(), 
+    right.toDouble(), 
+    bottom.toDouble()
+  );
+}
   // apply black & white (grayscale) filter to image
   Future<String> applyGrayscaleFilter(String imagePath) async {
     // read image
