@@ -16,15 +16,16 @@ class HomePage extends GetView<HomeController> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF050816),
         elevation: 0,
-        title: const Text(
-          'ImageFlow',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
+        title: Center(
+          child: const Text(
+            'ImageFlow',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-        centerTitle: false,
       ),
       body: Obx(() {
         // Show empty state if no items

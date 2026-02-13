@@ -1,4 +1,4 @@
-// Skeleton screen for choosing image source (camera / gallery)
+// Capture Modal for choosing image source (camera / gallery)
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'capture_controller.dart';
@@ -8,6 +8,7 @@ class CapturePage extends GetView<CaptureController> {
 
   @override
   Widget build(BuildContext context) {
+
     // Show bottom sheet when page opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showSourcePicker(context);
@@ -21,71 +22,93 @@ class CapturePage extends GetView<CaptureController> {
   // Show bottom sheet with camera/gallery options.
   void _showSourcePicker(BuildContext context) {
     Get.bottomSheet(
-      Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF1E1E2E),
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(20),
+      SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF1E1E2E),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(20),
+            ),
           ),
-        ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Title
-            const Text(
-              'Choose Source',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Camera option
-            _SourceOption(
-              icon: Icons.camera_alt,
-              label: 'Camera',
-              onTap: () {
-                Get.back(); // Close bottom sheet
-                controller.pickFromCamera();
-              },
-            ),
-
-            const SizedBox(height: 16),
-
-            // Gallery option
-            _SourceOption(
-              icon: Icons.photo_library,
-              label: 'Gallery',
-              onTap: () {
-                Get.back(); // Close bottom sheet
-                controller.pickFromGallery();
-              },
-            ),
-
-            const SizedBox(height: 16),
-
-            // Cancel button
-            TextButton(
-              onPressed: () {
-                Get.back(); // Close bottom sheet
-                Get.back(); // Go back to home
-              },
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
-                  color: Colors.white60,
-                  fontSize: 16,
+           padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Drag handle
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ),
-          ],
+
+              // Title
+              const Text(
+                'Choose Source',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 24),
+        
+              // Camera option
+              _SourceOption(
+                icon: Icons.camera_alt,
+                label: 'Camera',
+                onTap: () {
+                  Get.back(); // Close bottom sheet
+                  controller.pickFromCamera();
+                },
+              ),
+        
+              const SizedBox(height: 16),
+        
+              // Gallery option
+              _SourceOption(
+                icon: Icons.photo_library,
+                label: 'Gallery',
+                onTap: () {
+                  Get.back(); // Close bottom sheet
+                  controller.pickFromGallery();
+                },
+              ),
+        
+              const SizedBox(height: 16),
+        
+              // Cancel button
+              TextButton(
+                onPressed: () {
+                  Get.back(); // Close bottom sheet
+                  Get.back(); // Go back to home
+                },
+                 style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       isDismissible: true,
       enableDrag: true,
+      isScrollControlled: true,
     ).then((_) {
       // If user dismisses sheet without selecting, go back to home
       if (Get.currentRoute == '/capture') {
