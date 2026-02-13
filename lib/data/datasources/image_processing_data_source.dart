@@ -22,17 +22,14 @@ class ImageProcessingDataSource {
   // detect content type in image
   Future<ProcessingType> detectContentType(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
-    // try face detection first
     final faces = await _faceDetector.processImage(inputImage);
     if (faces.isNotEmpty) {
       return ProcessingType.face;
     }
-    // try text detection
     final recognizedText = await _textRecognizer.processImage(inputImage);
     if (recognizedText.text.isNotEmpty) {
       return ProcessingType.document;
     }
-    // Unknown
     return ProcessingType.unknown;
   }
 
@@ -48,89 +45,259 @@ class ImageProcessingDataSource {
     return await _textRecognizer.processImage(inputImage);
   }
 
-
-  // estimate doc boundaries using union of text bounding boxes with intelligent padding
-Future<Rect?> getDocumentBoundaries(String imagePath) async {
-  final recognizedText = await detectText(imagePath);
-  
-  // Early return if no text detected (not a document)
-  if (recognizedText.blocks.isEmpty) {
-    return null;
-  }
-
-  // Find outermost text boundaries
-  int left = recognizedText.blocks.map((b) => b.boundingBox.left.toInt()).reduce(math.min);
-  int top = recognizedText.blocks.map((b) => b.boundingBox.top.toInt()).reduce(math.min);
-  int right = recognizedText.blocks.map((b) => b.boundingBox.right.toInt()).reduce(math.max);
-  int bottom = recognizedText.blocks.map((b) => b.boundingBox.bottom.toInt()).reduce(math.max);
-
-  // get original image dimensions for context-aware padding
-  final bytes = await File(imagePath).readAsBytes();
-  final image = img.decodeImage(bytes);
-  if (image == null) return null;
-  
-  final imageWidth = image.width;
-  final imageHeight = image.height;
-  
-  // Calculate document dimensions
-  final docWidth = right - left;
-  final docHeight = bottom - top;
-  
-  // Validate document size
-  if (docWidth < 100 || docHeight < 100) {
-    return null;
-  }
-
-  // INTELLIGENT PADDING STRATEGY:
-  // - Use 8-12% of document size for padding (not fixed pixels)
-  // - Minimum 30px padding to preserve margins
-  // - Maximum 15% of image dimension to avoid over-cropping
-  double calculatePadding(int dimension, int docSize, int imageSize) {
-
-    // Base padding: 10% of document size
-    double padding = docSize * 0.10;
+  // I Used color analysis + text detection to find only the paper
+  Future<Rect?> getDocumentBoundaries(String imagePath) async {
+    final recognizedText = await detectText(imagePath);
     
-    // minimum padding for small documents
-    padding = math.max(padding, 30.0);
+    if (recognizedText.blocks.isEmpty) {
+      return null;
+    }
+
+    final bytes = await File(imagePath).readAsBytes();
+    final image = img.decodeImage(bytes);
+    if (image == null) return null;
     
-    // Cap padding to avoid excessive cropping
-    padding = math.min(padding, imageSize * 0.15);
+    final imageWidth = image.width;
+    final imageHeight = image.height;
+
+    // STEP 1: Find exact text boundaries (no padding yet)
+    int textLeft = imageWidth;
+    int textTop = imageHeight;
+    int textRight = 0;
+    int textBottom = 0;
     
-    return padding;
+    for (final block in recognizedText.blocks) {
+      for (final line in block.lines) {
+        for (final element in line.elements) {
+          final box = element.boundingBox;
+          textLeft = math.min(textLeft, box.left.toInt());
+          textTop = math.min(textTop, box.top.toInt());
+          textRight = math.max(textRight, box.right.toInt());
+          textBottom = math.max(textBottom, box.bottom.toInt());
+        }
+      }
+    }
+
+    if (textLeft >= textRight || textTop >= textBottom) {
+      return null;
+    }
+
+    final textWidth = textRight - textLeft;
+    final textHeight = textBottom - textTop;
+    
+    if (textWidth < 50 || textHeight < 50) {
+      return null;
+    }
+
+    // STEP 2: Detect paper color (white/light)
+    final paperColor = _detectPaperColor(image, textLeft, textTop, textRight, textBottom);
+    print('DEBUG: Detected paper color - R:${paperColor[0]} G:${paperColor[1]} B:${paperColor[2]}');
+
+    // STEP 3: Find paper edges by scanning for color change
+    final paperBounds = _findPaperEdgesByColor(
+      image, 
+      textLeft, 
+      textTop, 
+      textRight, 
+      textBottom,
+      paperColor,
+    );
+    
+    // STEP 4: apply minimal padding, for safety margins
+    int left = paperBounds.left.toInt();
+    int top = paperBounds.top.toInt();
+    int right = paperBounds.right.toInt();
+    int bottom = paperBounds.bottom.toInt();
+    
+    // minimal padding - only 10 pixels on each side
+    const padding = 10;
+    left = math.max(0, left - padding);
+    top = math.max(0, top - padding);
+    right = math.min(imageWidth, right + padding);
+    bottom = math.min(imageHeight, bottom + padding);
+
+    print('DEBUG: Text bounds: [$textLeft,$textTop] to [$textRight,$textBottom]');
+    print('DEBUG: Paper bounds: [$left,$top] to [$right,$bottom]');
+    print('DEBUG: Final size: ${right - left} x ${bottom - top}');
+
+    return Rect.fromLTRB(
+      left.toDouble(),
+      top.toDouble(),
+      right.toDouble(),
+      bottom.toDouble(),
+    );
   }
 
-  final leftPadding = calculatePadding(left, docWidth, imageWidth);
-  final topPadding = calculatePadding(top, docHeight, imageHeight);
-  final rightPadding = calculatePadding(imageWidth - right, docWidth, imageWidth);
-  final bottomPadding = calculatePadding(imageHeight - bottom, docHeight, imageHeight);
-
-  // apply padding with bounds checking
-  left = math.max(0, left - leftPadding.toInt());
-  top = math.max(0, top - topPadding.toInt());
-  right = math.min(imageWidth, right + rightPadding.toInt());
-  bottom = math.min(imageHeight, bottom + bottomPadding.toInt());
-
-  // final validation: ensure meaningful crop area
-  if ((right - left) < 50 || (bottom - top) < 50) {
-    return null;
+  // detect the dominant paper color by sampling around text
+  List<int> _detectPaperColor(
+    img.Image image,
+    int textLeft,
+    int textTop,
+    int textRight,
+    int textBottom,
+  ) {
+    // sample colors from areas betzeen text lines (these are paper)
+    List<List<int>> samples = [];
+    
+    // sample from multiple points around the text
+    final samplePoints = [
+      [textLeft - 10, textTop - 10],  // top-left corner
+      [textRight + 10, textTop - 10], // top-right corner
+      [textLeft - 10, textBottom + 10], // bottom-left corner
+      [textRight + 10, textBottom + 10], // bottom-right corner
+      [(textLeft + textRight) ~/ 2, textTop - 10], // top center
+      [(textLeft + textRight) ~/ 2, textBottom + 10], // bottom center
+      [textLeft - 10, (textTop + textBottom) ~/ 2], // left center
+      [textRight + 10, (textTop + textBottom) ~/ 2], // right center
+    ];
+    
+    for (final point in samplePoints) {
+      final x = point[0].clamp(0, image.width - 1);
+      final y = point[1].clamp(0, image.height - 1);
+      final pixel = image.getPixel(x, y);
+      samples.add([pixel.r.toInt(), pixel.g.toInt(), pixel.b.toInt()]);
+    }
+    
+    // return average color (should be white/light for paper)
+    if (samples.isEmpty) {
+      return [255, 255, 255]; // Default to white
+    }
+    
+    int avgR = (samples.map((s) => s[0]).reduce((a, b) => a + b) / samples.length).round();
+    int avgG = (samples.map((s) => s[1]).reduce((a, b) => a + b) / samples.length).round();
+    int avgB = (samples.map((s) => s[2]).reduce((a, b) => a + b) / samples.length).round();
+    
+    return [avgR, avgG, avgB];
   }
 
-  return Rect.fromLTRB(
-    left.toDouble(), 
-    top.toDouble(), 
-    right.toDouble(), 
-    bottom.toDouble()
-  );
-}
+  // find paper edges by looking for where the paper color changes to background
+  Rect _findPaperEdgesByColor(
+    img.Image image,
+    int textLeft,
+    int textTop,
+    int textRight,
+    int textBottom,
+    List<int> paperColor,
+  ) {
+    final imageWidth = image.width;
+    final imageHeight = image.height;
+    
+    // define what counts as similar to paper color
+    bool isSimilarToPaper(img.Pixel pixel) {
+      final r = pixel.r.toInt();
+      final g = pixel.g.toInt();
+      final b = pixel.b.toInt();
+      
+      // allow 40 units of difference (out of 255) for each channel
+      final threshold = 40;
+      return (r - paperColor[0]).abs() < threshold &&
+             (g - paperColor[1]).abs() < threshold &&
+             (b - paperColor[2]).abs() < threshold;
+    }
+    
+    // Scan LEFT: Find where paper starts
+    int paperLeft = textLeft;
+    for (int x = textLeft - 1; x >= 0; x--) {
+      // Sample multiple points vertically
+      int similarCount = 0;
+      int totalSamples = 0;
+      
+      for (int y = textTop; y <= textBottom; y += 10) {
+        if (y >= imageHeight) break;
+        totalSamples++;
+        if (isSimilarToPaper(image.getPixel(x, y))) {
+          similarCount++;
+        }
+      }
+      
+      // If less than 70% of samples are paper color, we've hit the edge
+      if (totalSamples > 0 && similarCount / totalSamples < 0.7) {
+        break;
+      }
+      paperLeft = x;
+    }
+    
+    // Scan RIGHT: Find where paper ends
+    int paperRight = textRight;
+    for (int x = textRight + 1; x < imageWidth; x++) {
+      int similarCount = 0;
+      int totalSamples = 0;
+      
+      for (int y = textTop; y <= textBottom; y += 10) {
+        if (y >= imageHeight) break;
+        totalSamples++;
+        if (isSimilarToPaper(image.getPixel(x, y))) {
+          similarCount++;
+        }
+      }
+      
+      if (totalSamples > 0 && similarCount / totalSamples < 0.7) {
+        break;
+      }
+      paperRight = x;
+    }
+    
+    // Scan TOP: Find where paper starts
+    int paperTop = textTop;
+    for (int y = textTop - 1; y >= 0; y--) {
+      int similarCount = 0;
+      int totalSamples = 0;
+      
+      for (int x = textLeft; x <= textRight; x += 10) {
+        if (x >= imageWidth) break;
+        totalSamples++;
+        if (isSimilarToPaper(image.getPixel(x, y))) {
+          similarCount++;
+        }
+      }
+      
+      if (totalSamples > 0 && similarCount / totalSamples < 0.7) {
+        break;
+      }
+      paperTop = y;
+    }
+    
+    // Scan BOTTOM: Find where paper ends
+    int paperBottom = textBottom;
+    for (int y = textBottom + 1; y < imageHeight; y++) {
+      int similarCount = 0;
+      int totalSamples = 0;
+      
+      for (int x = textLeft; x <= textRight; x += 10) {
+        if (x >= imageWidth) break;
+        totalSamples++;
+        if (isSimilarToPaper(image.getPixel(x, y))) {
+          similarCount++;
+        }
+      }
+      
+      if (totalSamples > 0 && similarCount / totalSamples < 0.7) {
+        break;
+      }
+      paperBottom = y;
+    }
+    
+    paperLeft = math.max(paperLeft, textLeft - 150);
+    paperTop = math.max(paperTop, textTop - 150);
+    paperRight = math.min(paperRight, textRight + 150);
+    paperBottom = math.min(paperBottom, textBottom + 150);
+    
+    return Rect.fromLTRB(
+      paperLeft.toDouble(),
+      paperTop.toDouble(),
+      paperRight.toDouble(),
+      paperBottom.toDouble(),
+    );
+  }
+
   // apply black & white (grayscale) filter to image
   Future<String> applyGrayscaleFilter(String imagePath) async {
-    // read image
     final bytes = await File(imagePath).readAsBytes();
     final image = img.decodeImage(bytes);
     if (image == null) throw Exception('Failed to decode image');
-    // apply grayscale
+    
     final grayscale = img.grayscale(image);
-    // save to temp file
+    
     final tempDir = await getTemporaryDirectory();
     final outputPath = path.join(
       tempDir.path,
@@ -151,15 +318,26 @@ Future<Rect?> getDocumentBoundaries(String imagePath) async {
     final bytes = await File(imagePath).readAsBytes();
     final image = img.decodeImage(bytes);
     if (image == null) throw Exception('Failed to decode image');
-    // Crop
-    final cropped = img.copyCrop(image, x: x, y: y, width: width, height: height);
-    // Save
+    
+    final safeX = math.max(0, math.min(x, image.width - 1));
+    final safeY = math.max(0, math.min(y, image.height - 1));
+    final safeWidth = math.min(width, image.width - safeX);
+    final safeHeight = math.min(height, image.height - safeY);
+    
+    final cropped = img.copyCrop(
+      image,
+      x: safeX,
+      y: safeY,
+      width: safeWidth,
+      height: safeHeight,
+    );
+    
     final tempDir = await getTemporaryDirectory();
     final outputPath = path.join(
       tempDir.path,
       'cropped_${DateTime.now().millisecondsSinceEpoch}.jpg',
     );
-    await File(outputPath).writeAsBytes(img.encodeJpg(cropped));
+    await File(outputPath).writeAsBytes(img.encodeJpg(cropped, quality: 95));
     return outputPath;
   }
 
@@ -168,14 +346,15 @@ Future<Rect?> getDocumentBoundaries(String imagePath) async {
     final bytes = await File(imagePath).readAsBytes();
     final image = img.decodeImage(bytes);
     if (image == null) throw Exception('Failed to decode image');
-    // resize to thumbnail
+    
     final thumbnail = img.copyResize(image, width: maxWidth);
-    // save
+    
     final appDir = await getApplicationDocumentsDirectory();
     final thumbnailsDir = Directory(path.join(appDir.path, 'thumbnails'));
     if (!thumbnailsDir.existsSync()) {
       thumbnailsDir.createSync(recursive: true);
     }
+    
     final outputPath = path.join(
       thumbnailsDir.path,
       'thumb_${DateTime.now().millisecondsSinceEpoch}.jpg',
