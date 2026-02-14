@@ -9,27 +9,35 @@ class ProcessingPage extends GetView<ProcessingController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF050816),
-      appBar: AppBar(
+    return WillPopScope(
+      // Prevent back navigation during processing
+      onWillPop: () async {
+        return controller.status.value == ProcessingStatus.error;
+      },
+      child: Scaffold(
         backgroundColor: const Color(0xFF050816),
-        elevation: 0,
-        title: const Text(
-          'Processing',
-          style: TextStyle(color: Colors.white),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF050816),
+          elevation: 0,
+          title: const Text(
+            'Processing',
+            style: TextStyle(color: Colors.white),
+          ),
+          centerTitle: true,
+          automaticallyImplyLeading: false,
         ),
-        centerTitle: true,
-        automaticallyImplyLeading: false, // No back button during processing
-      ),
-      body: Obx(() {
-        // Show error state
-        if (controller.status.value == ProcessingStatus.error) {
-          return _buildErrorState();
-        }
+        body: SafeArea(
+          child: Obx(() {
+            // Show error state
+            if (controller.status.value == ProcessingStatus.error) {
+              return _buildErrorState();
+            }
 
-        // Show processing state
-        return _buildProcessingState();
-      }),
+            // Show processing state
+            return _buildProcessingState();
+          }),
+        ),
+      ),
     );
   }
 
@@ -58,6 +66,18 @@ class ProcessingPage extends GetView<ProcessingController> {
                     width: 200,
                     height: 200,
                     fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        width: 200,
+                        height: 200,
+                        color: const Color(0xFF1E1E2E),
+                        child: const Icon(
+                          Icons.image_not_supported,
+                          color: Colors.white54,
+                          size: 48,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -123,25 +143,53 @@ class ProcessingPage extends GetView<ProcessingController> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              controller.errorMessage.value,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
-                fontSize: 14,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton(
-              onPressed: () => Get.back(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEC4899),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 16,
+            
+            // Error message with better visibility
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E1E2E),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.red.withOpacity(0.3),
+                  width: 1,
                 ),
               ),
-              child: const Text('Go Back'),
+              child: Text(
+                controller.errorMessage.value,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.9),
+                  fontSize: 14,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            
+            const SizedBox(height: 32),
+            
+            // Go Back button - Fixed
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  controller.goBack();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEC4899),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Go Back',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ),
           ],
         ),

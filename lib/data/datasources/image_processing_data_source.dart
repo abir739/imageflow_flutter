@@ -324,38 +324,48 @@ class ImageProcessingDataSource {
   }
 
   // crop image to specified rectangle
-  Future<String> cropImage(
-    String imagePath,
-    int x,
-    int y,
-    int width,
-    int height,
-  ) async {
-    final bytes = await File(imagePath).readAsBytes();
-    final image = img.decodeImage(bytes);
-    if (image == null) throw Exception('Failed to decode image');
-    
-    final safeX = math.max(0, math.min(x, image.width - 1));
-    final safeY = math.max(0, math.min(y, image.height - 1));
-    final safeWidth = math.min(width, image.width - safeX);
-    final safeHeight = math.min(height, image.height - safeY);
-    
-    final cropped = img.copyCrop(
-      image,
-      x: safeX,
-      y: safeY,
-      width: safeWidth,
-      height: safeHeight,
-    );
-    
-    final tempDir = await getTemporaryDirectory();
-    final outputPath = path.join(
-      tempDir.path,
-      'cropped_${DateTime.now().millisecondsSinceEpoch}.jpg',
-    );
-    await File(outputPath).writeAsBytes(img.encodeJpg(cropped, quality: 95));
-    return outputPath;
+Future<String> cropImage(
+  String imagePath,
+  int x,
+  int y,
+  int width,
+  int height,
+) async {
+  final bytes = await File(imagePath).readAsBytes();
+  final image = img.decodeImage(bytes);
+  if (image == null) throw Exception('Failed to decode image');
+  
+  // Ensure all values are valid and within bounds
+  final safeX = math.max(0, math.min(x, image.width - 1));
+  final safeY = math.max(0, math.min(y, image.height - 1));
+  final safeWidth = math.max(1, math.min(width, image.width - safeX));
+  final safeHeight = math.max(1, math.min(height, image.height - safeY));
+  
+  print('DEBUG: Crop params - x:$x, y:$y, w:$width, h:$height');
+  print('DEBUG: Safe params - x:$safeX, y:$safeY, w:$safeWidth, h:$safeHeight');
+  print('DEBUG: Image size - ${image.width}x${image.height}');
+  
+  // Validate that we have a valid crop area
+  if (safeWidth <= 0 || safeHeight <= 0) {
+    throw Exception('Invalid crop dimensions');
   }
+  
+  final cropped = img.copyCrop(
+    image,
+    x: safeX,
+    y: safeY,
+    width: safeWidth,
+    height: safeHeight,
+  );
+  
+  final tempDir = await getTemporaryDirectory();
+  final outputPath = path.join(
+    tempDir.path,
+    'cropped_${DateTime.now().millisecondsSinceEpoch}.jpg',
+  );
+  await File(outputPath).writeAsBytes(img.encodeJpg(cropped, quality: 95));
+  return outputPath;
+}
 
   // generate thumbnail from image
   Future<String> generateThumbnail(String imagePath, {int maxWidth = 200}) async {

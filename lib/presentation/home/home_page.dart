@@ -226,18 +226,7 @@ class _HistoryCard extends StatelessWidget {
 
   // Format date for display.
   String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inDays == 0) {
-      return 'Today';
-    } else if (difference.inDays == 1) {
-      return 'Yesterday';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays} days ago';
-    } else {
-      return DateFormat('MMM d, y').format(date);
-    }
+    return DateFormat('MMM d, y').format(date);
   }
 
   
