@@ -1,6 +1,6 @@
 # ImageFlow - Smart Image Processing App
 
-An intelligent Flutter application that automatically detects and processes images using ML Kit. Supports face detection with B&W filtering and document scanning with OCR text extraction
+An intelligent Flutter application that automatically detects and processes images using ML Kit. Supports face detection with B&W filtering and document scanning with OCR text extraction.
 
 ## Screenshots
 
@@ -48,49 +48,11 @@ Download and watch the demo here:
 
 ## Features
 
-### Core Functionality
-- **Automatic Content Detection** - AI-powered classification (Face vs Document)
-- **Multi-Face Processing** - Detects and processes multiple faces in a single image
-- **Accurate Recognition** - Uses Google ML Kit for reliable detection
-- **Document Scanning** - Smart edge detection with perspective correction
-- **PDF Generation** - Converts scanned documents to searchable PDFs
-- **OCR Text Extraction** - Extracts and displays text from documents with search capability
-- **Processing History** - Saves all processed items with thumbnails and metadata
-
-### Smart Processing
-- **Dual Face Detectors** - Strict + Relaxed detection for better accuracy
-- **Auto Document Cropping** - Detects paper boundaries using color analysis
-- **Contrast Enhancement** - Improves document readability automatically
-- **Before/After Comparison** - Toggle view for face processing results
-
-## Key Features Explained
-
-### Face Detection & Processing
-
-1. Detect faces using ML Kit (dual detector strategy)
-2. Extract face bounding boxes
-3. Crop each face region
-4. Apply grayscale filter
-5. Composite processed faces back to original image
-6. Save result with metadata
-
-
-### Document Scanning
-
-1. Detect text regions using ML Kit OCR
-2. Identify document edges via color analysis
-3. Crop to detected boundaries
-4. Apply perspective correction
-5. Enhance contrast for readability
-6. Generate PDF with embedded text
-7. Extract searchable OCR text
-
-### History & Management
-
-1. Processing History: View all previously processed images
-2. Metadata Display: Type, date, file size for each item
-3. Quick Actions: Open PDFs, view details, delete items
-4. Organized Storage: Automatic file organization (outputs, thumbnails, PDFs)
+- **Smart Content Detection** - Dual-stage face detection + text analysis
+- **Multi-Face Processing** - B&W filter applied to all detected faces
+- **Document Scanning** - Color-based edge detection → PDF export
+- **OCR Text Extraction** - View, search, and copy recognized text
+- **Processing History** - Organized storage with thumbnails and metadata
 
 
 ##  Architecture
@@ -136,6 +98,23 @@ lib/
 - Color-based edge detection
 - Custom processing algorithms
 
+## Implementation Trade-offs
+
+### Dual Face Detector Strategy
+**Choice:** Two-stage detection (strict + relaxed fallback)  
+**Why:** Catches faces at different distances and angles  
+
+### Color-Based Document Edge Detection  
+**Choice:** Analyze paper color vs complex contour detection  
+**Why:** Simple, fast algorithm  
+
+### Minimal Padding (10px)
+**Choice:** Very tight crop  
+**Why:** Remove all background objects  
+
+
+
+
 ## Tech Stack
 
 | Category             |    Technology               |
@@ -149,31 +128,20 @@ lib/
 | Local Storage        | Hive 2.2.3                  |
 | File Handling        | Path Provider 2.1.2         |
 
-##  Dependencies
+## Dependencies
 ```yaml
 dependencies:
-  # State Management
-  get: ^4.7.3
-  
-  # ML Kit & AI
-  google_mlkit_face_detection: ^0.13.2
-  google_mlkit_text_recognition: ^0.15.1
-  
-  # Image Processing
-  image: ^4.5.0
-  image_picker: ^1.2.1
-  
-  # Storage
-  hive: ^2.2.3
-  hive_flutter: ^1.1.0
-  path_provider: ^2.1.2
-  
-  # PDF & Files
-  pdf: ^3.11.3
-  open_file: ^3.5.11
-  
-  # Utilities
-  intl: ^0.20.2
+  get: ^4.7.3                              # State management
+  google_mlkit_face_detection: ^0.13.2     # Face detection
+  google_mlkit_text_recognition: ^0.15.1   # OCR
+  image: ^4.5.0                            # Image processing
+  image_picker: ^1.2.1                     # Camera/Gallery
+  hive: ^2.2.3                             # Local storage
+  hive_flutter: ^1.1.0                     # Hive initialization
+  path_provider: ^2.1.2                    # File paths
+  pdf: ^3.11.3                             # PDF generation
+  open_file: ^3.5.11                       # Open PDF viewer
+  intl: ^0.20.2                            # Date formatting
 ```
 
 ## Getting Started
@@ -181,9 +149,6 @@ dependencies:
 ### Prerequisites
 - Flutter SDK 3.10.8 or higher
 - Dart SDK 3.0 or higher
-- Android Studio / VS Code
-- Android device or emulator (Android 5.0+)
-- iOS device or simulator (iOS 12.0+) - Optional
 
 ### Installation Steps
 
@@ -201,19 +166,6 @@ dependencies:
 3. **Run the app**
 ```bash
    flutter run
-```
-
-### Troubleshooting
-
-**ML Kit not working?**
-- Ensure internet connection on first launch (ML Kit downloads models)
-- Check Google Play Services is installed
-
-**Build fails?**
-```bash
-flutter clean
-flutter pub get
-flutter run
 ```
 
 ## How to Use
@@ -236,7 +188,7 @@ flutter run
 - Read extracted OCR text
 - Search within text
 - Copy text to clipboard
-- Open PDF in external viewer
+- Open PDF in external PDF viewer 
 
 ### 4️⃣ Access History
 - Browse all processed images in grid view
