@@ -11,45 +11,119 @@ import '../../domain/entities/processing_type.dart';
 // Data source for ML Kit operations and image processing
 class ImageProcessingDataSource {
 
-  // ML Kit detectors
-  final FaceDetector _faceDetector = FaceDetector(
-    options: FaceDetectorOptions(
-      enableContours: true,
-      enableClassification: false,
-      performanceMode: FaceDetectorMode.accurate, // use accurate mode
-      minFaceSize: 0.1, // detect smaller faces,10% of image
-    ),
-  );
+  // multiple face detectors with different sensitivity levels (petite/grande et proche/éloignée)
+  late final FaceDetector _strictFaceDetector;
+  late final FaceDetector _relaxedFaceDetector;
+  late final TextRecognizer _textRecognizer;
 
-  final TextRecognizer _textRecognizer = TextRecognizer();
+  ImageProcessingDataSource() {
+    // strict detector for clear, close faces
+    _strictFaceDetector = FaceDetector(
+      options: FaceDetectorOptions(
+        enableContours: true,
+        enableClassification: false,
+        performanceMode: FaceDetectorMode.accurate, // detector mode, accurate
+        minFaceSize: 0.1, // 10% of img
+      ),
+    );
 
-  // detect content type in image
+    // detector for distant or unclear faces: relaxed detection
+    _relaxedFaceDetector = FaceDetector(
+      options: FaceDetectorOptions(
+        enableContours: false,
+        enableClassification: false,
+        performanceMode: FaceDetectorMode.fast, // detector mode, more permissive
+        minFaceSize: 0.01, // very small - 1% of img
+      ),
+    );
+
+    _textRecognizer = TextRecognizer();
+  }
+
+
+  // detect content type with cascading face detection
   Future<ProcessingType> detectContentType(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
-    final faces = await _faceDetector.processImage(inputImage);
+    
+    print('DEBUG: ===== Starting Content Type Detection =====');
+    
+    // start with strict face detection first
+    print('DEBUG: Trying strict face detection...');
+    var faces = await _strictFaceDetector.processImage(inputImage);
+    print('DEBUG: Strict detector found ${faces.length} faces');
 
-    print('DEBUG: detectContentType found ${faces.length} faces');
+    // if no faces found, try relaxed detection
+    if (faces.isEmpty) {
+      print('DEBUG: No faces with strict detector, trying relaxed detector...');
+      faces = await _relaxedFaceDetector.processImage(inputImage);
+      print('DEBUG: Relaxed detector found ${faces.length} faces');
+    }
 
+    // if still no faces, check image dimensions and try to understand why
+    if (faces.isEmpty) {
+      final imageFile = File(imagePath);
+      final bytes = await imageFile.readAsBytes();
+      final image = img.decodeImage(bytes);
+      if (image != null) {
+        print('DEBUG: Image size: ${image.width}x${image.height}');
+        print('DEBUG: Image format: ${imageFile.path.split('.').last}');
+      }
+    }
+
+    // detect text in parallel
+    print('DEBUG: Running text detection...');
+    final recognizedText = await _textRecognizer.processImage(inputImage);
+    final textLength = recognizedText.text.trim().length;
+    final blockCount = recognizedText.blocks.length;
+
+    print('DEBUG: Text detection - length: $textLength, blocks: $blockCount');
+    if (textLength > 0) {
+      print('DEBUG: Sample text: "${recognizedText.text.substring(0, math.min(50, recognizedText.text.length))}"');
+    }
+
+    // detect faces logic, for all face types
+    // Priorité 1: if ANY faces detected, classify as face
     if (faces.isNotEmpty) {
+      print('DEBUG: ✓ CLASSIFIED AS FACE (${faces.length} face(s) detected)');
       return ProcessingType.face;
     }
 
-    final recognizedText = await _textRecognizer.processImage(inputImage);
-    if (recognizedText.text.isNotEmpty) {
+    // Priorité 2: check for substantial document text
+    final wordCount = recognizedText.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    print('DEBUG: word count: $wordCount');
+
+    if (textLength >= 20 && (blockCount >= 2 || wordCount >= 5)) {
+      print('DEBUG: classified as document (sufficient text structure)');
       return ProcessingType.document;
     }
+
+    // Priorité 3: if there's any text at all (even minimal), default to document
+    if (textLength > 0) {
+      print('DEBUG: classified as DOC (minimal text found, defaulting to document)');
+      return ProcessingType.document;
+    }
+
+    print('DEBUG: classified as unknown (no faces or text detected)');
     return ProcessingType.unknown;
   }
 
-  // detect faces in image
+  // detect faces using both detectors
   Future<List<Face>> detectFaces(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
-    final faces = await _faceDetector.processImage(inputImage);
     
-    print('DEBUG: detectFaces found ${faces.length} faces');
+    // try strict first
+    var faces = await _strictFaceDetector.processImage(inputImage);
+    print('DEBUG: strict face detection found ${faces.length} faces');
+    
+    // fall back to relaxed if needed
+    if (faces.isEmpty) {
+      faces = await _relaxedFaceDetector.processImage(inputImage);
+      print('DEBUG: relaxed face detection found ${faces.length} faces');
+    }
+    
     for (int i = 0; i < faces.length; i++) {
       final face = faces[i];
-      print('DEBUG: Face $i - bounds: ${face.boundingBox}');
+      print('DEBUG: Face ${i + 1} - bounds: ${face.boundingBox}');
     }
     
     return faces;
@@ -388,10 +462,10 @@ Future<String> cropImage(
     await File(outputPath).writeAsBytes(img.encodeJpg(thumbnail, quality: 85));
     return outputPath;
   }
-
   // dispose ML Kit resources
   void dispose() {
-    _faceDetector.close();
+    _strictFaceDetector.close();
+    _relaxedFaceDetector.close();
     _textRecognizer.close();
   }
 }
