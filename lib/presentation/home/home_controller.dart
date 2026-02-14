@@ -4,7 +4,6 @@ import '../../domain/entities/processed_item.dart';
 import '../../domain/repositories/history_repository.dart';
 import '../routes/app_routes.dart';
 
-
 class HomeController extends GetxController {
   HomeController(this._repository);
 
@@ -40,13 +39,22 @@ class HomeController extends GetxController {
     try {
       await _repository.delete(id);
       await loadHistory(); // Refresh list
-      Get.snackbar('Success', 'Item deleted');
+      Get.snackbar(
+        'Success',
+        'Item deleted',
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 2),
+      );
     } catch (e) {
-      Get.snackbar('Error', 'Failed to delete: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to delete: $e',
+        snackPosition: SnackPosition.TOP,
+      );
     }
   }
 
-    // delete confirmation
+  // delete confirmation
   void showDeleteConfirmation(String itemId) {
     Get.dialog(
       AlertDialog(
@@ -61,13 +69,18 @@ class HomeController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () {
+              Get.back();
+            },
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () async {
-              Get.back(); // Close dialog first
-              await deleteItem(itemId); // Then delete
+            onPressed: () {
+              Get.back();
+              // ensure dialog is closed before deletion
+              Future.delayed(const Duration(milliseconds: 100), () {
+                deleteItem(itemId);
+              });
             },
             style: TextButton.styleFrom(
               foregroundColor: Colors.red,
@@ -76,6 +89,7 @@ class HomeController extends GetxController {
           ),
         ],
       ),
+      barrierDismissible: true, // allow dismissing by tapping outside
     );
   }
 
@@ -84,8 +98,7 @@ class HomeController extends GetxController {
   }
 
   void navigateToDetail(String itemId) async {
-   await Get.toNamed(AppRoutes.historyDetail, arguments: {'itemId': itemId});
-
+    await Get.toNamed(AppRoutes.historyDetail, arguments: {'itemId': itemId});
     // Refresh list when returning from detail page
     await loadHistory();
   }
