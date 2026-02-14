@@ -46,7 +46,15 @@ class ProcessingController extends GetxController {
         // Face flow
         status.value = ProcessingStatus.detectingFaces;
         await Future.delayed(const Duration(milliseconds: 500));
+
+          // Force a fresh face detection
         final faces = await _repository.detectFaces(imagePath.value);
+        print('DEBUG: Found ${faces.length} faces to process');
+  
+        if (faces.isEmpty) {
+         throw Exception('No faces detected in image');
+        }
+
 
         status.value = ProcessingStatus.croppingFaces; // Combined with filters in method
         await Future.delayed(const Duration(milliseconds: 500));

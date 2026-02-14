@@ -10,22 +10,30 @@ import '../../domain/entities/processing_type.dart';
 
 // Data source for ML Kit operations and image processing
 class ImageProcessingDataSource {
+
   // ML Kit detectors
   final FaceDetector _faceDetector = FaceDetector(
     options: FaceDetectorOptions(
       enableContours: true,
       enableClassification: false,
+      performanceMode: FaceDetectorMode.accurate, // use accurate mode
+      minFaceSize: 0.1, // detect smaller faces,10% of image
     ),
   );
+
   final TextRecognizer _textRecognizer = TextRecognizer();
 
   // detect content type in image
   Future<ProcessingType> detectContentType(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
     final faces = await _faceDetector.processImage(inputImage);
+
+    print('DEBUG: detectContentType found ${faces.length} faces');
+
     if (faces.isNotEmpty) {
       return ProcessingType.face;
     }
+
     final recognizedText = await _textRecognizer.processImage(inputImage);
     if (recognizedText.text.isNotEmpty) {
       return ProcessingType.document;
@@ -36,9 +44,17 @@ class ImageProcessingDataSource {
   // detect faces in image
   Future<List<Face>> detectFaces(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
-    return await _faceDetector.processImage(inputImage);
+    final faces = await _faceDetector.processImage(inputImage);
+    
+    print('DEBUG: detectFaces found ${faces.length} faces');
+    for (int i = 0; i < faces.length; i++) {
+      final face = faces[i];
+      print('DEBUG: Face $i - bounds: ${face.boundingBox}');
+    }
+    
+    return faces;
   }
-
+  
   // detect text in image
   Future<RecognizedText> detectText(String imagePath) async {
     final inputImage = InputImage.fromFilePath(imagePath);
