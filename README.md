@@ -48,11 +48,11 @@ Download and watch the demo here:
 
 ## Features
 
-- **Smart Content Detection** - Dual-stage face detection + text analysis
-- **Multi-Face Processing** - B&W filter applied to all detected faces
-- **Document Scanning** - Color-based edge detection → PDF export
-- **OCR Text Extraction** - View, search, and copy recognized text
-- **Processing History** - Organized storage with thumbnails and metadata
+- **Smart Content Detection** — Automatically identifies faces or documents using face + text analysis
+- **Face Processing** — Applies black & white filter to all detected faces (supports multiple faces)
+- **Document Processing** — Detects document region based on text and paper color, enhances contrast, and exports to PDF
+- **OCR Text Extraction** — Recognizes text from documents — view, search inside text, copy to clipboard
+- **Processing History** — Grid view of past results with thumbnails, metadata and detail screen
 
 
 ##  Architecture
@@ -88,29 +88,28 @@ lib/
 - Dependency injection
 - Simple navigation
 - No setState needed
+
 - **Local Storage: Hive**
 - Fast, lightweight NoSQL database
 - Type-safe data persistence
 - Perfect for metadata storage
+
 - **Image Processing: Google ML Kit + image package**
 - Face detection with bounding boxes
 - Text recognition (OCR)
 - Color-based edge detection
 - Custom processing algorithms
 
-## Implementation Trade-offs
+### Implementation Choices
 
-### Dual Face Detector Strategy
-**Choice:** Two-stage detection (strict + relaxed fallback)  
-**Why:** Catches faces at different distances and angles  
+- **Face Detection**  
+  Uses two sensitivity levels (strict + relaxed fallback) to improve detection on small/distant/angled faces.
 
-### Color-Based Document Edge Detection  
-**Choice:** Analyze paper color vs complex contour detection  
-**Why:** Simple, fast algorithm  
+- **Document Cropping**  
+  Expands from detected text region using paper color matching (instead of full contour detection) for speed and simplicity.
 
-### Minimal Padding (10px)
-**Choice:** Very tight crop  
-**Why:** Remove all background objects  
+- **Cropping Safety**  
+  Uses small padding (~10 px) + bounded expansion to avoid cutting important content.
 
 
 
