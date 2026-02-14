@@ -8,7 +8,7 @@ An intelligent Flutter application that automatically detects and processes imag
 <table>
   <tr>
     <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/home.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/capture.jpegg" width="250"/></td>
+    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/capture.jpeg" width="250"/></td>
     <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/processing_document.jpeg" width="250"/></td>
      <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/OCR_text.jpeg" width="250"/></td>
     <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/processing_faces.jpeg" width="250"/></td>
@@ -92,7 +92,7 @@ An intelligent Flutter application that automatically detects and processes imag
 ##  Architecture
 
 ### Clean Architecture Layers
-
+```
 lib/
 ├── data/
 │   ├── datasources/     # ML Kit & Image Processing
@@ -107,6 +107,7 @@ lib/
     ├── processing/     # Processing Screen
     ├── result/         # Result Display
     └── history_detail/ # Detail View
+```
 
 ### Design Patterns
 
