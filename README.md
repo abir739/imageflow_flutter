@@ -40,6 +40,10 @@ An intelligent Flutter application that automatically detects and processes imag
   </tr>
 </table>
 
+## Video Demo
+
+Download and watch the demo here:
+👉 [Watch Demo](https://github.com/abir739/imageflow_flutter/blob/main/assets/Demo_ImageFlow.mp4)
 
 
 ## Features
@@ -116,6 +120,21 @@ lib/
 - **Reactive Programming** - GetX state management
 - **SOLID Principles** - Clean, maintainable code
 
+### Key Architectural Decisions
+- **State Management: GetX**
+- Reactive state updates
+- Dependency injection
+- Simple navigation
+- No setState needed
+- **Local Storage: Hive**
+- Fast, lightweight NoSQL database
+- Type-safe data persistence
+- Perfect for metadata storage
+- **Image Processing: Google ML Kit + image package**
+- Face detection with bounding boxes
+- Text recognition (OCR)
+- Color-based edge detection
+- Custom processing algorithms
 
 ## Tech Stack
 
@@ -155,3 +174,71 @@ dependencies:
   
   # Utilities
   intl: ^0.20.2
+```
+
+## Getting Started
+
+### Prerequisites
+- Flutter SDK 3.10.8 or higher
+- Dart SDK 3.0 or higher
+- Android Studio / VS Code
+- Android device or emulator (Android 5.0+)
+- iOS device or simulator (iOS 12.0+) - Optional
+
+### Installation Steps
+
+1. **Clone the repository**
+```bash
+   git clone https://github.com/abir739/imageflow_flutter.git
+   cd imageflow_flutter
+```
+
+2. **Install dependencies**
+```bash
+   flutter pub get
+```
+
+3. **Run the app**
+```bash
+   flutter run
+```
+
+### Troubleshooting
+
+**ML Kit not working?**
+- Ensure internet connection on first launch (ML Kit downloads models)
+- Check Google Play Services is installed
+
+**Build fails?**
+```bash
+flutter clean
+flutter pub get
+flutter run
+```
+
+## How to Use
+
+### 1️⃣ Capture Image
+- Tap the **+** button on home screen
+- Choose **Camera** to take a photo or **Gallery** to select existing image
+
+### 2️⃣ Automatic Processing
+- App automatically detects content type (Face or Document)
+- Watch real-time processing progress with status updates
+
+### 3️⃣ View Results
+**For Face Processing:**
+- Toggle between Before/After to see B&W face filter
+- Supports multiple faces in single image
+
+**For Document Scanning:**
+- View generated PDF
+- Read extracted OCR text
+- Search within text
+- Copy text to clipboard
+- Open PDF in external viewer
+
+### 4️⃣ Access History
+- Browse all processed images in grid view
+- Tap to view full details
+- Long press to delete items
