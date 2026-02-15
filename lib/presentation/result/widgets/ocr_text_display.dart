@@ -2,7 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-class OcrTextDisplay extends StatefulWidget {
+// controller for OCR text widget
+class OcrTextController extends GetxController {
+  final searchController = TextEditingController();
+  final searchQuery = ''.obs;
+
+  void updateSearch(String value) {
+    searchQuery.value = value;
+  }
+
+  void clearSearch() {
+    searchController.clear();
+    searchQuery.value = '';
+  }
+
+  @override
+  void onClose() {
+    searchController.dispose();
+    super.onClose();
+  }
+}
+
+class OcrTextDisplay extends StatelessWidget {
   final String extractedText;
 
   const OcrTextDisplay({
@@ -10,22 +31,8 @@ class OcrTextDisplay extends StatefulWidget {
     required this.extractedText,
   });
 
-  @override
-  State<OcrTextDisplay> createState() => _OcrTextDisplayState();
-}
-
-class _OcrTextDisplayState extends State<OcrTextDisplay> {
-  final _searchController = TextEditingController();
-  String _searchQuery = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   void _copyToClipboard() {
-    Clipboard.setData(ClipboardData(text: widget.extractedText));
+    Clipboard.setData(ClipboardData(text: extractedText));
     Get.snackbar(
       'Copied',
       'Text copied to clipboard',
@@ -36,11 +43,11 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
     );
   }
 
-  List<TextSpan> _buildHighlightedText() {
-    if (_searchQuery.isEmpty) {
+  List<TextSpan> _buildHighlightedText(String searchQuery) {
+    if (searchQuery.isEmpty) {
       return [
         TextSpan(
-          text: widget.extractedText,
+          text: extractedText,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 14,
@@ -51,8 +58,8 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
     }
 
     final List<TextSpan> spans = [];
-    final text = widget.extractedText;
-    final query = _searchQuery.toLowerCase();
+    final text = extractedText;
+    final query = searchQuery.toLowerCase();
     int lastIndex = 0;
 
     for (int i = 0; i < text.length; i++) {
@@ -92,6 +99,9 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
 
   @override
   Widget build(BuildContext context) {
+    // Create controller locally
+    final controller = Get.put(OcrTextController(), tag: extractedText);
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF050816),
@@ -104,7 +114,6 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Row(
@@ -137,27 +146,18 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
           // Search bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
-              },
+            child: Obx(() => TextField(
+              controller: controller.searchController,
+              onChanged: controller.updateSearch,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Search within text...',
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFEC4899)),
-                suffixIcon: _searchQuery.isNotEmpty
+                suffixIcon: controller.searchQuery.value.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, color: Colors.white),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {
-                            _searchQuery = '';
-                          });
-                        },
+                        onPressed: controller.clearSearch,
                       )
                     : null,
                 filled: true,
@@ -167,7 +167,7 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
                   borderSide: BorderSide.none,
                 ),
               ),
-            ),
+            )),
           ),
 
           const SizedBox(height: 16),
@@ -176,13 +176,13 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
-              child: SelectableText.rich(
-                TextSpan(children: _buildHighlightedText()),
+              child: Obx(() => SelectableText.rich(
+                TextSpan(children: _buildHighlightedText(controller.searchQuery.value)),
                 style: const TextStyle(
                   fontSize: 14,
                   height: 1.5,
                 ),
-              ),
+              )),
             ),
           ),
 
@@ -190,7 +190,7 @@ class _OcrTextDisplayState extends State<OcrTextDisplay> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '${widget.extractedText.length} characters',
+              '${extractedText.length} characters',
               style: TextStyle(
                 color: Colors.white.withOpacity(0.5),
                 fontSize: 12,
