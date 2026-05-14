@@ -43,7 +43,7 @@ An intelligent Flutter application that automatically detects and processes imag
 ## Video Demo
 
 You can watch the demo here:
-👉 [Watch Demo](https://drive.google.com/file/d/1MF2M6xHGnWaYuBR4GxCy5jpCaJW2eMde/view?usp=sharing)
+👉 [Watch Demo](https://drive.google.com/file/d/1KCXEYCvjSpdBM5BRiFKVArzv2kuj6vQX/view?usp=sharing)
 
 
 ## Features
