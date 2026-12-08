@@ -55,62 +55,6 @@ void main() {
     });
   });
 
-  group('findDocumentBounds', () {
-    test('finds the white sheet around the text on a dark table', () {
-      final image = solid(400, 400, 40, 40, 40);
-      img.fillRect(
-        image,
-        x1: 100,
-        y1: 100,
-        x2: 299,
-        y2: 299,
-        color: img.ColorRgb8(250, 250, 250),
-      );
-
-      final bounds = findDocumentBounds(image, const [
-        PixelRect(150, 150, 250, 200),
-        PixelRect(150, 200, 230, 250),
-      ]);
-
-      // Paper is x/y 100..299 (right/bottom exclusive 300), plus padding.
-      expect(bounds, const PixelRect(90, 90, 310, 310));
-    });
-
-    test('never grows more than maxPaperMargin past the text', () {
-      final image = solid(800, 800, 255, 255, 255);
-      final bounds = findDocumentBounds(image, const [
-        PixelRect(300, 300, 500, 500),
-      ]);
-
-      const m = maxPaperMargin + cropPadding;
-      expect(bounds, const PixelRect(300 - m, 300 - m, 500 + m, 500 + m));
-    });
-
-    test('stays inside the image when the paper touches the edges', () {
-      final image = solid(200, 200, 255, 255, 255);
-      final bounds = findDocumentBounds(image, const [
-        PixelRect(20, 20, 180, 180),
-      ]);
-      expect(bounds, const PixelRect(0, 0, 200, 200));
-    });
-
-    test('returns null without text or for a tiny text area', () {
-      final image = solid(200, 200, 255, 255, 255);
-      expect(findDocumentBounds(image, const []), isNull);
-      expect(
-        findDocumentBounds(image, const [PixelRect(10, 10, 30, 30)]),
-        isNull,
-      );
-    });
-  });
-
-  test('cropTo crops, and keeps the image when bounds are null', () {
-    final image = solid(100, 80, 0, 0, 0);
-    final cropped = cropTo(image, const PixelRect(10, 10, 60, 30));
-    expect([cropped.width, cropped.height], [50, 20]);
-    expect(identical(cropTo(image, null), image), isTrue);
-  });
-
   test('makeThumbnail keeps aspect ratio and never upscales', () {
     final thumb = makeThumbnail(solid(1000, 500, 0, 0, 0));
     expect([thumb.width, thumb.height], [200, 100]);

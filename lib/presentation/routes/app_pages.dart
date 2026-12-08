@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import '../capture/capture_binding.dart';
 import '../capture/capture_page.dart';
+import '../document_editor/document_editor_binding.dart';
+import '../document_editor/document_editor_page.dart';
 import '../history_detail/history_detail_binding.dart';
 import '../history_detail/history_detail_page.dart';
 import '../home/home_binding.dart';
@@ -29,6 +31,12 @@ class AppPages {
       name: AppRoutes.processing,
       page: ProcessingPage.new,
       binding: ProcessingBinding(),
+    ),
+
+    GetPage<DocumentEditorPage>(
+      name: AppRoutes.documentEditor,
+      page: DocumentEditorPage.new,
+      binding: DocumentEditorBinding(),
     ),
 
     GetPage<ResultPage>(

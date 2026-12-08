@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -27,5 +29,8 @@ class AppBinding extends Bindings {
       ),
       permanent: true,
     );
+
+    // Not awaited: startup must not wait for disk cleanup.
+    unawaited(Get.find<ImageProcessingRepository>().cleanUpStorage());
   }
 }

@@ -49,6 +49,7 @@ dependencies:
   image: ^4.5.0
   pdf: ^3.11.3
   open_file: ^3.5.11
+  opencv_dart: ^2.2.2
 
 
 

@@ -42,44 +42,4 @@ void main() {
       expect(thumb.width, 200);
     },
   );
-
-  test(
-    'document job crops to the paper, then the PDF job builds a PDF',
-    () async {
-      final input = img.fill(
-        img.Image(width: 400, height: 400),
-        color: img.ColorRgb8(40, 40, 40),
-      );
-      img.fillRect(
-        input,
-        x1: 100,
-        y1: 100,
-        x2: 299,
-        y2: 299,
-        color: img.ColorRgb8(250, 250, 250),
-      );
-      writeJpg(file('doc.jpg'), input);
-
-      final bounds = await documentInBackground((
-        inputPath: file('doc.jpg'),
-        textBoxes: const [PixelRect(150, 150, 250, 250)],
-        outputPath: file('enhanced.jpg'),
-        thumbnailPath: file('thumb.jpg'),
-      ));
-
-      expect(bounds, isNotNull);
-      final enhanced = img.decodeJpg(
-        File(file('enhanced.jpg')).readAsBytesSync(),
-      )!;
-      expect(enhanced.width, bounds!.width);
-      expect(enhanced.height, bounds.height);
-
-      await pdfInBackground((
-        imagePath: file('enhanced.jpg'),
-        pdfPath: file('doc.pdf'),
-      ));
-      final pdf = File(file('doc.pdf')).readAsBytesSync();
-      expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
-    },
-  );
 }

@@ -10,6 +10,7 @@ import '../../domain/entities/processing_status.dart';
 import '../../domain/entities/processing_type.dart';
 import '../../domain/errors/processing_exception.dart';
 import '../../domain/repositories/image_processing_repository.dart';
+import '../document_editor/document_editor_args.dart';
 import '../routes/app_routes.dart';
 
 /// Runs the processing pipeline and exposes its progress to the UI.
@@ -61,21 +62,20 @@ class ProcessingController extends GetxController {
       _step(ProcessingStatus.analyzingImage);
       final analysis = await _repository.analyze(imagePath.value);
 
-      final ProcessedItem result;
       switch (analysis.type) {
         case ProcessingType.face:
-          result = await _processFaces(analysis, id);
+          final result = await _processFaces(analysis, id);
+          _step(ProcessingStatus.savingResult);
+          await _repository.saveProcessingResult(result);
+          _step(ProcessingStatus.completed);
+          Get.offNamed(AppRoutes.result, arguments: {'itemId': result.id});
         case ProcessingType.document:
-          result = await _processDocument(analysis, id);
+          final args = await _detectDocument(analysis, id);
+          _step(ProcessingStatus.completed);
+          Get.offNamed(AppRoutes.documentEditor, arguments: args);
         case ProcessingType.unknown:
           throw const ProcessingException.nothingDetected();
       }
-
-      _step(ProcessingStatus.savingResult);
-      await _repository.saveProcessingResult(result);
-      _step(ProcessingStatus.completed);
-
-      Get.offNamed(AppRoutes.result, arguments: {'itemId': result.id});
     } catch (e, stackTrace) {
       logDebug('Processing failed', error: e, stackTrace: stackTrace);
       errorMessage.value = e is ProcessingException
@@ -118,30 +118,22 @@ class ProcessingController extends GetxController {
     );
   }
 
-  Future<ProcessedItem> _processDocument(
+  /// Finds the page corners; the user checks them in the document editor,
+  /// which finishes the scan.
+  Future<DocumentEditorArgs> _detectDocument(
     ImageAnalysis analysis,
     String id,
   ) async {
-    _step(ProcessingStatus.enhancingDocument);
+    _step(ProcessingStatus.detectingDocument);
     final original = await _repository.persistOriginal(imagePath.value, id);
-    final enhanced = await _repository.enhanceDocument(
+    final detection = await _repository.detectDocument(
       original,
       analysis.textBoxes,
-      id,
     );
-
-    _step(ProcessingStatus.generatingPdf);
-    final pdfPath = await _repository.generatePdf(enhanced.outputPath, id);
-
-    return ProcessedItem(
+    return DocumentEditorArgs(
       id: id,
-      type: ProcessingType.document,
-      createdAt: DateTime.now(),
-      originalPath: original,
-      outputPath: pdfPath,
-      thumbnailPath: enhanced.thumbnailPath,
-      title: 'Document Scan',
-      fileSizeBytes: await File(pdfPath).length(),
+      imagePath: original,
+      detection: detection,
       extractedText: analysis.text,
     );
   }
