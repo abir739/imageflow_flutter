@@ -2,16 +2,21 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/scan_filter.dart';
 import 'document_editor_controller.dart';
+import 'scan_page.dart';
 import 'widgets/quad_editor.dart';
 
 const _background = Color(0xFF050816);
 const _surface = Color(0xFF1E1E2E);
 const _accent = Color(0xFFEC4899);
+const _thumbWidth = 60.0;
+const _thumbHeight = 80.0;
 
-/// Two steps: adjust the page corners, then pick a filter and save the PDF.
+/// Per page: adjust the corners, then pick a look. The look step lists the
+/// pages, where more can be added, reordered or removed, and saves the PDF.
 class DocumentEditorPage extends GetView<DocumentEditorController> {
   const DocumentEditorPage({super.key});
 
@@ -19,13 +24,12 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final onCorners = controller.step.value == EditorStep.corners;
+      final pageCount = controller.pages.length;
       return PopScope(
-        // Back on the filter step returns to the corners step; on the
-        // corners step it asks what to do with the unsaved photo.
+        // Back never discards silently: see DocumentEditorController.back.
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          onCorners ? controller.leave() : controller.backToCorners();
+          if (!didPop) controller.back();
         },
         child: Scaffold(
           backgroundColor: _background,
@@ -34,12 +38,17 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
             foregroundColor: Colors.white,
             elevation: 0,
             centerTitle: true,
-            title: Text(onCorners ? 'Adjust corners' : 'Choose a look'),
+            title: Text(
+              !onCorners
+                  ? 'Choose a look'
+                  : pageCount > 1
+                  ? 'Adjust page ${controller.current.value + 1}'
+                  : 'Adjust corners',
+            ),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
-              onPressed: onCorners
-                  ? controller.leave
-                  : controller.backToCorners,
+              tooltip: 'Back',
+              onPressed: controller.back,
             ),
           ),
           body: SafeArea(
@@ -68,7 +77,8 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
 
   Widget _cornersView() => Obx(
     () => QuadEditor(
-      imagePath: controller.args.imagePath,
+      key: ValueKey(controller.page.imagePath),
+      imagePath: controller.page.imagePath,
       imageWidth: controller.imageWidth,
       imageHeight: controller.imageHeight,
       quad: controller.quad.value,
@@ -134,6 +144,8 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     child: Column(
       children: [
+        _pageStrip(),
+        const SizedBox(height: 12),
         SizedBox(
           height: 44,
           child: Obx(() {
@@ -165,13 +177,218 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
           }),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: _primaryButton('Save PDF', controller.save),
+        Row(
+          children: [
+            _secondaryButton(Icons.crop, 'Corners', controller.editCorners),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Obx(() {
+                final n = controller.pages.length;
+                return _primaryButton(
+                  n == 1 ? 'Save PDF' : 'Save PDF · $n pages',
+                  controller.save,
+                );
+              }),
+            ),
+          ],
         ),
       ],
     ),
   );
+
+  /// Thumbnails of the pages: tap to edit one, hold and drag to reorder.
+  Widget _pageStrip() => Obx(() {
+    // Read here: the list builds its children after Obx stops tracking.
+    final pages = controller.pages.toList();
+    final current = controller.current.value;
+    final canAdd = controller.canAddPage;
+    return SizedBox(
+      height: _thumbHeight,
+      child: ReorderableListView(
+        scrollDirection: Axis.horizontal,
+        onReorder: (from, to) =>
+            controller.movePage(from, to > from ? to - 1 : to),
+        footer: canAdd ? _addPageTile() : null,
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            _pageThumb(
+              pages[i],
+              i,
+              selected: i == current,
+              canRemove: pages.length > 1,
+            ),
+        ],
+      ),
+    );
+  });
+
+  Widget _pageThumb(
+    ScanPage page,
+    int index, {
+    required bool selected,
+    required bool canRemove,
+  }) => Padding(
+    key: ValueKey(page.imagePath),
+    padding: const EdgeInsets.only(right: 8),
+    child: GestureDetector(
+      onTap: () => controller.selectPage(index),
+      child: Stack(
+        children: [
+          Container(
+            width: _thumbWidth,
+            height: _thumbHeight,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? _accent : Colors.white24,
+                width: selected ? 2.5 : 1,
+              ),
+            ),
+            child: Image.file(
+              File(page.thumbnailPath),
+              key: ValueKey(page.thumbnailPath),
+              fit: BoxFit.cover,
+              cacheWidth: 160,
+              gaplessPlayback: true,
+            ),
+          ),
+          Positioned(
+            left: 4,
+            bottom: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: selected ? _accent : Colors.black54,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${index + 1}',
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+              ),
+            ),
+          ),
+          if (selected && canRemove)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: _roundIcon(
+                Icons.close,
+                'Remove page',
+                () => _confirmRemove(index),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _roundIcon(IconData icon, String tooltip, VoidCallback onTap) =>
+      Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Icon(icon, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      );
+
+  Widget _addPageTile() => Tooltip(
+    message: 'Add page',
+    child: InkWell(
+      onTap: _chooseSource,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: _thumbWidth,
+        height: _thumbHeight,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _accent.withValues(alpha: 0.6)),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add, color: _accent),
+            Text(
+              'Add page',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _accent, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _confirmRemove(int index) async {
+    final remove = await Get.dialog<bool>(
+      AlertDialog(
+        backgroundColor: _surface,
+        title: Text(
+          'Remove page ${index + 1}?',
+          style: const TextStyle(color: Colors.white),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text(
+              'Remove',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (remove ?? false) await controller.removePage(index);
+  }
+
+  Future<void> _chooseSource() async {
+    Widget option(ImageSource source, IconData icon, String label) => ListTile(
+      leading: Icon(icon, color: Colors.white),
+      title: Text(label, style: const TextStyle(color: Colors.white)),
+      onTap: () => Get.back(result: source),
+    );
+
+    final source = await Get.bottomSheet<ImageSource>(
+      SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              option(
+                ImageSource.camera,
+                Icons.photo_camera_outlined,
+                'Take a photo',
+              ),
+              option(
+                ImageSource.gallery,
+                Icons.photo_library_outlined,
+                'Choose from gallery',
+              ),
+            ],
+          ),
+        ),
+      ),
+      backgroundColor: _surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    );
+    if (source != null) await controller.addPage(source);
+  }
 
   Widget _primaryButton(String label, VoidCallback? onPressed) =>
       ElevatedButton(

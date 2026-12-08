@@ -9,7 +9,10 @@ const _accent = Color(0xFFEC4899);
 
 /// Asks what to do with an unsaved edit. Null means "keep editing".
 /// [canSave] hides the save option when there is nothing to save yet.
-Future<LeaveChoice?> showLeaveEditorSheet({required bool canSave}) {
+Future<LeaveChoice?> showLeaveEditorSheet({
+  required bool canSave,
+  String message = "This photo hasn't been saved yet.",
+}) {
   Widget option(
     LeaveChoice choice,
     IconData icon,
@@ -42,11 +45,11 @@ Future<LeaveChoice?> showLeaveEditorSheet({required bool canSave}) {
                   ),
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                 child: Text(
-                  "This photo hasn't been saved yet.",
-                  style: TextStyle(color: Colors.white60),
+                  message,
+                  style: const TextStyle(color: Colors.white60),
                 ),
               ),
               if (canSave)

@@ -22,7 +22,12 @@ typedef RenderScanJob = ({
   String outputPath,
 });
 
-typedef ExportJob = ({String scanPath, String pdfPath, String thumbnailPath});
+/// [scanPaths] are the pages in order; the thumbnail shows the first one.
+typedef ExportJob = ({
+  List<String> scanPaths,
+  String pdfPath,
+  String thumbnailPath,
+});
 
 Future<DocumentDetection> detectInBackground(
   String imagePath,
@@ -41,17 +46,20 @@ void runRenderScanJob(RenderScanJob job) {
 }
 
 Future<void> runExportJob(ExportJob job) async {
-  final scan = readUpright(job.scanPath);
-  writeJpg(job.thumbnailPath, thumbnailOf(scan), quality: 85);
+  if (job.scanPaths.isEmpty) throw ArgumentError('A PDF needs a page');
+  final first = readUpright(job.scanPaths.first);
+  writeJpg(job.thumbnailPath, thumbnailOf(first), quality: 85);
 
-  final image = pw.MemoryImage(File(job.scanPath).readAsBytesSync());
-  final pdf = pw.Document()
-    ..addPage(
+  final pdf = pw.Document();
+  for (final path in job.scanPaths) {
+    final image = pw.MemoryImage(File(path).readAsBytesSync());
+    pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16),
         build: (_) => pw.Center(child: pw.Image(image, fit: pw.BoxFit.contain)),
       ),
     );
+  }
   File(job.pdfPath).writeAsBytesSync(await pdf.save());
 }

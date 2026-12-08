@@ -1,6 +1,6 @@
 # ImageFlow - Smart Image Processing App
 
-A Flutter app that looks at a photo and knows what to do with it. Photos of people open a **privacy editor** that blurs, pixelates or greys out faces and strips location data. Photos of paper open a **document scanner** that finds the page, flattens it and saves it as a PDF with searchable text. Everything runs on the device: no uploads, no account.
+A Flutter app that looks at a photo and knows what to do with it. Photos of people open a **privacy editor** that blurs, pixelates or greys out faces and strips location data. Photos of paper open a **document scanner** that finds the page, flattens it and saves one or more pages as a PDF with searchable text. Everything runs on the device: no uploads, no account.
 
 ## Screenshots
 
@@ -64,7 +64,8 @@ You can watch the demo here:
 - **Drag the corners** to adjust, with a magnifier for precision
 - Perspective correction flattens the page to a straight rectangle
 - Looks: **Original**, **Magic Color** (evens out shadows and lighting), **Grayscale**, **B&W**
-- Saves as **PDF**, with the **OCR text** to read, search and copy
+- **Multi-page scans**: add pages from the camera or gallery, drag to reorder, remove, and give each page its own look
+- Saves all pages as **one PDF**, with the **OCR text** of every page to read, search and copy
 
 ### Safe editing flow
 - Going back from an editor asks first: **Save**, **Retake photo**, **Choose another photo**, **Discard** or **Keep editing**
@@ -94,7 +95,7 @@ lib/
 └── presentation/
     ├── home/  capture/  processing/
     ├── face_editor/      # Privacy editor with undo/redo
-    ├── document_editor/  # Corner editor and filter picker
+    ├── document_editor/  # Corners, looks and pages of a scan
     ├── result/  history_detail/
     └── common/           # Photo picker, leave sheet, sharing
 ```
@@ -109,7 +110,7 @@ lib/
 
 ## Tests
 
-58 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal), storage cleanup, and the editor screens (undo/redo, leaving without saving, retaking a photo).
+61 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the editor screens (undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
 
 ```bash
 flutter test
@@ -155,5 +156,5 @@ flutter test
 1. **Add a photo**: tap **+** on the home screen, then take a photo or pick one from the gallery
 2. **Automatic detection**: the app opens the right editor for faces or documents
 3. **Faces**: choose an effect, tap faces to include or exclude them, undo if needed, then **Save** or **Share**
-4. **Documents**: check the page corners, pick a look, then **Save** the PDF and read or copy the extracted text
+4. **Documents**: check the page corners, pick a look, tap **Add page** for more pages, then **Save** the PDF and read or copy the extracted text
 5. **History**: browse past results, open the details, share or delete

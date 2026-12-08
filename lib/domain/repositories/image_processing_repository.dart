@@ -46,8 +46,9 @@ abstract class ImageProcessingRepository {
     String id,
   );
 
-  /// Builds the PDF and thumbnail from a [renderScan] image.
-  Future<ProcessedImage> exportDocument(String scanPath, String id);
+  /// Builds one PDF from [renderScan] images, one page each in order, and a
+  /// thumbnail of the first page.
+  Future<ProcessedImage> exportDocument(List<String> scanPaths, String id);
 
   /// Deletes files, ignoring ones that are already gone.
   Future<void> deleteFiles(Iterable<String> paths);

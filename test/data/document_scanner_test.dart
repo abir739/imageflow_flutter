@@ -202,7 +202,7 @@ void main() {
     });
   });
 
-  test('render and export jobs write a scan, a thumbnail and a PDF', () async {
+  test('render and export jobs write scans, a thumbnail and a PDF', () async {
     final dir = Directory.systemTemp.createTempSync('imageflow_scan');
     addTearDown(() => dir.deleteSync(recursive: true));
     String f(String name) => p.join(dir.path, name);
@@ -215,14 +215,25 @@ void main() {
       filter: ScanFilter.blackWhite,
       outputPath: f('scan.jpg'),
     ));
+    await renderScanInBackground((
+      imagePath: f('photo.jpg'),
+      quad: detection.quad,
+      filter: ScanFilter.original,
+      outputPath: f('scan2.jpg'),
+    ));
     await exportInBackground((
-      scanPath: f('scan.jpg'),
+      scanPaths: [f('scan.jpg'), f('scan2.jpg')],
       pdfPath: f('doc.pdf'),
       thumbnailPath: f('thumb.jpg'),
     ));
 
     expect(cv.imread(f('thumb.jpg')).cols, 200);
-    final pdf = File(f('doc.pdf')).readAsBytesSync();
-    expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+    final pdf = String.fromCharCodes(File(f('doc.pdf')).readAsBytesSync());
+    expect(pdf.substring(0, 5), '%PDF-');
+    expect(
+      RegExp(r'/Type\s*/Page(?!s)').allMatches(pdf).length,
+      2,
+      reason: 'one PDF page per scan, in order',
+    );
   });
 }

@@ -99,9 +99,12 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
   }
 
   @override
-  Future<ProcessedImage> exportDocument(String scanPath, String id) async {
+  Future<ProcessedImage> exportDocument(
+    List<String> scanPaths,
+    String id,
+  ) async {
     final job = (
-      scanPath: scanPath,
+      scanPaths: scanPaths,
       pdfPath: p.join(await _appDir('pdfs'), 'doc_$id.pdf'),
       thumbnailPath: p.join(await _appDir('thumbnails'), 'thumb_$id.jpg'),
     );
