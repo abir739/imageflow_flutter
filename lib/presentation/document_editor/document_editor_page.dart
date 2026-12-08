@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/scan_filter.dart';
+import '../common/photo_source_sheet.dart';
 import 'document_editor_controller.dart';
 import 'scan_page.dart';
 import 'widgets/quad_editor.dart';
@@ -355,38 +355,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
   }
 
   Future<void> _chooseSource() async {
-    Widget option(ImageSource source, IconData icon, String label) => ListTile(
-      leading: Icon(icon, color: Colors.white),
-      title: Text(label, style: const TextStyle(color: Colors.white)),
-      onTap: () => Get.back(result: source),
-    );
-
-    final source = await Get.bottomSheet<ImageSource>(
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              option(
-                ImageSource.camera,
-                Icons.photo_camera_outlined,
-                'Take a photo',
-              ),
-              option(
-                ImageSource.gallery,
-                Icons.photo_library_outlined,
-                'Choose from gallery',
-              ),
-            ],
-          ),
-        ),
-      ),
-      backgroundColor: _surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-    );
+    final source = await showPhotoSourceSheet(title: 'Add a page');
     if (source != null) await controller.addPage(source);
   }
 

@@ -1,6 +1,4 @@
 import 'package:get/get.dart';
-import '../capture/capture_binding.dart';
-import '../capture/capture_page.dart';
 import '../document_editor/document_editor_binding.dart';
 import '../document_editor/document_editor_page.dart';
 import '../face_editor/face_editor_binding.dart';
@@ -21,12 +19,6 @@ class AppPages {
       name: AppRoutes.home,
       page: HomePage.new,
       binding: HomeBinding(),
-    ),
-
-    GetPage<CapturePage>(
-      name: AppRoutes.capture,
-      page: CapturePage.new,
-      binding: CaptureBinding(),
     ),
 
     GetPage<ProcessingPage>(

@@ -16,4 +16,8 @@ abstract class HistoryRepository {
 
   // Clear all history.
   Future<void> clear();
+
+  /// Emits after every change (save, delete, clear), so lists stay current
+  /// whichever screen made the change.
+  Stream<void> watch();
 }

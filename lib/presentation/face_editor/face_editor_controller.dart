@@ -242,7 +242,7 @@ class FaceEditorController extends GetxController {
   Future<void> replacePhoto(ImageSource source) async {
     if (saving.value) return;
     try {
-      await startOverWithNewPhoto(_picker, source);
+      await startOverWithNewPhoto(_picker, source, mode: ProcessingType.face);
     } catch (e, st) {
       logDebug('Picking a new photo failed', error: e, stackTrace: st);
       Get.snackbar('Error', 'Could not open the camera or gallery.');

@@ -21,12 +21,16 @@ class ProcessingController extends GetxController {
   final RxString imagePath = ''.obs;
   final RxString errorMessage = ''.obs;
 
+  /// Tool the user picked, or null to let the analysis decide.
+  ProcessingType? mode;
+
   @override
   void onInit() {
     super.onInit();
     final args = Get.arguments as Map<String, dynamic>?;
     if (args != null && args.containsKey('imagePath')) {
       imagePath.value = args['imagePath'] as String;
+      mode = args['mode'] as ProcessingType?;
       processImage();
     } else {
       errorMessage.value = 'No image provided';
@@ -59,8 +63,12 @@ class ProcessingController extends GetxController {
     try {
       _step(ProcessingStatus.analyzingImage);
       final analysis = await _repository.analyze(imagePath.value);
+      final type = mode ?? analysis.type;
+      if (type == ProcessingType.face && analysis.faces.isEmpty) {
+        throw const ProcessingException.noFaces();
+      }
 
-      switch (analysis.type) {
+      switch (type) {
         case ProcessingType.face:
           final original = await _repository.persistOriginal(
             imagePath.value,

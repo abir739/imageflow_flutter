@@ -313,7 +313,11 @@ class DocumentEditorController extends GetxController {
   Future<void> replacePhoto(ImageSource source) async {
     if (_busy) return;
     try {
-      await startOverWithNewPhoto(_picker, source);
+      await startOverWithNewPhoto(
+        _picker,
+        source,
+        mode: ProcessingType.document,
+      );
     } catch (e, st) {
       logDebug('Picking a new photo failed', error: e, stackTrace: st);
       Get.snackbar('Error', 'Could not open the camera or gallery.');
@@ -340,7 +344,7 @@ class DocumentEditorController extends GetxController {
         originalPath: pages.first.imagePath,
         outputPath: exported.outputPath,
         thumbnailPath: exported.thumbnailPath,
-        title: n == 1 ? 'Document Scan' : 'Document Scan · $n pages',
+        title: n == 1 ? 'Document Scan' : 'Scan · $n pages',
         fileSizeBytes: await File(exported.outputPath).length(),
         extractedText: combinedText,
       );

@@ -1,158 +1,525 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
+import '../common/format_when.dart';
+import '../common/photo_source_sheet.dart';
 import 'home_controller.dart';
 
+const _background = Color(0xFF050816);
+const _surface = Color(0xFF1E1E2E);
+const _pink = Color(0xFFEC4899);
+const _violet = Color(0xFF8B5CF6);
+const _brandGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_pink, _violet],
+);
+
+Color _colorOf(ProcessingType type) =>
+    type == ProcessingType.face ? _pink : _violet;
+
+IconData _iconOf(ProcessingType type) => type == ProcessingType.face
+    ? Icons.face_retouching_off
+    : Icons.description_outlined;
+
+/// Smart capture, the two tools, and the history of results.
 class HomePage extends GetView<HomeController> {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF050816),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF050816),
-        elevation: 0,
-        title: Center(
-          child: const Text(
-            'ImageFlow',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _background,
+        body: SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                sliver: SliverList.list(
+                  children: [
+                    _header(),
+                    const SizedBox(height: 20),
+                    _smartCapture(),
+                    const SizedBox(height: 28),
+                    _sectionTitle('Tools'),
+                    const SizedBox(height: 12),
+                    _tools(),
+                    const SizedBox(height: 28),
+                  ],
+                ),
+              ),
+              _history(),
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            ],
           ),
         ),
-      ),
-      body: Obx(() {
-        // Show empty state if no items
-        if (controller.items.isEmpty) {
-          return _buildEmptyState();
-        }
-
-        // Show grid of history items
-        return _buildHistoryGrid();
-      }),
-      floatingActionButton: FloatingActionButton(
-        onPressed: controller.navigateToCapture,
-        backgroundColor: const Color(0xFFEC4899),
-        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
 
-  // Empty state when no history exists
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.image_outlined,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No processed images yet',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 18,
+  Widget _header() => Row(
+    children: [
+      Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          gradient: _brandGradient,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(Icons.auto_awesome, color: Colors.white),
+      ),
+      const SizedBox(width: 12),
+      const Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'ImageFlow',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
+            SizedBox(height: 2),
+            Row(
+              children: [
+                Icon(Icons.lock_outline, size: 13, color: Colors.white54),
+                SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    'Everything stays on your phone',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white54, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _smartCapture() => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: _brandGradient,
+      borderRadius: BorderRadius.circular(24),
+      boxShadow: [
+        BoxShadow(
+          color: _pink.withValues(alpha: 0.25),
+          blurRadius: 24,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Smart capture',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Tap + to get started',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.4),
-              fontSize: 14,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Take or pick a photo. ImageFlow finds faces or a document and '
+          'opens the right tool.',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.9),
+            fontSize: 14,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: _captureButton(
+                Icons.photo_camera,
+                'Camera',
+                () => controller.capture(ImageSource.camera),
+                primary: true,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _captureButton(
+                Icons.photo_library,
+                'Gallery',
+                () => controller.capture(ImageSource.gallery),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _captureButton(
+    IconData icon,
+    String label,
+    VoidCallback onPressed, {
+    bool primary = false,
+  }) => FilledButton.icon(
+    onPressed: onPressed,
+    icon: Icon(icon, size: 20),
+    label: Text(label),
+    style: FilledButton.styleFrom(
+      backgroundColor: primary
+          ? Colors.white
+          : Colors.white.withValues(alpha: 0.18),
+      foregroundColor: primary ? _pink : Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+
+  Widget _sectionTitle(String text, {String? trailing}) => Row(
+    children: [
+      Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      const Spacer(),
+      if (trailing != null)
+        Text(
+          trailing,
+          style: const TextStyle(color: Colors.white38, fontSize: 13),
+        ),
+    ],
+  );
+
+  Widget _tools() => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _ToolTile(
+            icon: Icons.document_scanner_outlined,
+            color: _violet,
+            title: 'Scan document',
+            subtitle: 'Multi-page PDF with searchable text',
+            onTap: () => _startTool(ProcessingType.document, 'Scan document'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _ToolTile(
+            icon: Icons.face_retouching_off,
+            color: _pink,
+            title: 'Protect faces',
+            subtitle: 'Blur, pixelate or B&W, location removed',
+            onTap: () => _startTool(ProcessingType.face, 'Protect faces'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _startTool(ProcessingType mode, String title) async {
+    final source = await showPhotoSourceSheet(title: title);
+    if (source != null) await controller.capture(source, mode: mode);
+  }
+
+  Widget _history() => Obx(() {
+    // Read everything here: the grid builds its cards lazily, after Obx has
+    // stopped tracking what it depends on.
+    final all = controller.items.toList();
+    final visible = controller.visibleItems;
+    final filter = controller.filter.value;
+
+    if (all.isEmpty) {
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverList.list(
+          children: [
+            _sectionTitle('Recent'),
+            const SizedBox(height: 12),
+            _emptyState(),
+          ],
+        ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverList.list(
+            children: [
+              _sectionTitle(
+                'Recent',
+                trailing: all.length == 1 ? '1 item' : '${all.length} items',
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  _filterChip('All', null, all.length, filter),
+                  _filterChip(
+                    'Documents',
+                    ProcessingType.document,
+                    controller.countOf(ProcessingType.document),
+                    filter,
+                  ),
+                  _filterChip(
+                    'Faces',
+                    ProcessingType.face,
+                    controller.countOf(ProcessingType.face),
+                    filter,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (visible.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Nothing here yet.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white38),
+                  ),
+                ),
+            ],
+          ),
+          SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              childAspectRatio: 0.8,
+            ),
+            itemCount: visible.length,
+            itemBuilder: (_, i) => _HistoryCard(
+              item: visible[i],
+              onTap: () => controller.openItem(visible[i].id),
+              onLongPress: () => controller.confirmDelete(visible[i]),
             ),
           ),
         ],
       ),
     );
-  }
+  });
 
-  // Grid layout of processed items
-  Widget _buildHistoryGrid() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 0.85,
-        ),
-        itemCount: controller.items.length,
-        itemBuilder: (context, index) {
-          final item = controller.items[index];
-          return _HistoryCard(
-            item: item,
-            onTap: () => controller.navigateToDetail(item.id),
-          );
-        },
+  Widget _filterChip(
+    String label,
+    ProcessingType? type,
+    int count,
+    ProcessingType? current,
+  ) {
+    final selected = type == current;
+    return ChoiceChip(
+      label: Text('$label  $count'),
+      selected: selected,
+      onSelected: (_) => controller.setFilter(type),
+      selectedColor: type == null ? Colors.white : _colorOf(type),
+      backgroundColor: _surface,
+      labelStyle: TextStyle(
+        color: selected
+            ? (type == null ? _background : Colors.white)
+            : Colors.white70,
+        fontWeight: FontWeight.w600,
       ),
+      side: BorderSide.none,
+      showCheckmark: false,
     );
   }
+
+  Widget _emptyState() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+    decoration: BoxDecoration(
+      color: _surface.withValues(alpha: 0.5),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+    ),
+    child: const Column(
+      children: [
+        Icon(Icons.photo_library_outlined, size: 40, color: Colors.white24),
+        SizedBox(height: 12),
+        Text(
+          'No scans or protected photos yet',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        SizedBox(height: 6),
+        Text(
+          'Use Smart capture or a tool above to get started.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white38, fontSize: 13),
+        ),
+      ],
+    ),
+  );
 }
 
-// history card widget
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.item, required this.onTap});
+class _ToolTile extends StatelessWidget {
+  const _ToolTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
-  final ProcessedItem item;
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    // Get controller to access delete method
-    final controller = Get.find<HomeController>();
-
-    return GestureDetector(
+  Widget build(BuildContext context) => Material(
+    color: _surface,
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
       onTap: onTap,
-      onLongPress: () => controller.showDeleteConfirmation(item.id),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E2E),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.1),
-            width: 1,
-          ),
-        ),
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Thumbnail image
-            Expanded(
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12),
-                ),
-                child: _buildThumbnail(),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
-            // Info section
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({
+    required this.item,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final ProcessedItem item;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _colorOf(item.type);
+    final title =
+        item.title ??
+        (item.type == ProcessingType.face
+            ? 'Faces protected'
+            : 'Document Scan');
+
+    return Material(
+      color: _surface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.file(
+                    File(item.thumbnailPath),
+                    fit: BoxFit.cover,
+                    cacheWidth: 400,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: const Color(0xFF2D2D3D),
+                      child: Icon(
+                        _iconOf(item.type),
+                        size: 40,
+                        color: Colors.white24,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        _iconOf(item.type),
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Solid strip: readable on any picture.
             Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Processing type badge
-                  _buildTypeBadge(),
-                  const SizedBox(height: 8),
-
                   Text(
-                    _formatDate(item.createdAt),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      fontSize: 12,
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    formatWhen(item.createdAt),
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                 ],
               ),
@@ -161,64 +528,5 @@ class _HistoryCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  // build thumbnail image
-  Widget _buildThumbnail() {
-    return Image.file(
-      File(item.thumbnailPath),
-      width: double.infinity,
-      height: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        // Fallback if image doesn't exist
-        return Container(
-          color: const Color(0xFF2D2D3D),
-          child: Icon(
-            item.type == ProcessingType.face ? Icons.face : Icons.description,
-            size: 48,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-        );
-      },
-    );
-  }
-
-  // Build processing type badge
-  Widget _buildTypeBadge() {
-    final isFace = item.type == ProcessingType.face;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: isFace
-            ? const Color(0xFFEC4899).withValues(alpha: 0.2)
-            : const Color(0xFF8B5CF6).withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isFace ? Icons.face : Icons.description,
-            size: 14,
-            color: isFace ? const Color(0xFFEC4899) : const Color(0xFF8B5CF6),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            isFace ? 'Faces protected' : 'Document Scan',
-            style: TextStyle(
-              color: isFace ? const Color(0xFFEC4899) : const Color(0xFF8B5CF6),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Format date for display.
-  String _formatDate(DateTime date) {
-    return DateFormat('MMM d, y').format(date);
   }
 }

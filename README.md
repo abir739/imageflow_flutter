@@ -71,8 +71,10 @@ You can watch the demo here:
 - Going back from an editor asks first: **Save**, **Retake photo**, **Choose another photo**, **Discard** or **Keep editing**
 - Unsaved copies are deleted, and files left over from an interrupted session are cleaned up at startup
 
-### History
-- Grid of past results with thumbnails, details screen, share and delete
+### Home and history
+- **Smart capture** with camera or gallery, plus **Scan document** and **Protect faces** tools that skip the automatic choice (for example, to scan a document that has a photo on it)
+- Recent results with filters (All, Documents, Faces), thumbnails and friendly dates; the list refreshes itself after any save or delete
+- Details screen with share and delete
 
 ## Architecture
 
@@ -93,11 +95,12 @@ lib/
 │   ├── models/           # Storage models
 │   └── repositories/     # Repository implementations
 └── presentation/
-    ├── home/  capture/  processing/
+    ├── home/             # Smart capture, tools, filtered history
+    ├── processing/       # Analysis, then the right editor
     ├── face_editor/      # Privacy editor with undo/redo
     ├── document_editor/  # Corners, looks and pages of a scan
     ├── result/  history_detail/
-    └── common/           # Photo picker, leave sheet, sharing
+    └── common/           # Photo picker and source sheet, leave sheet, sharing
 ```
 
 ### Key decisions
@@ -110,7 +113,7 @@ lib/
 
 ## Tests
 
-61 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the editor screens (undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
+71 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the screens (home filters and live history, tool modes, undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
 
 ```bash
 flutter test
@@ -153,8 +156,8 @@ flutter test
 
 ## How to Use
 
-1. **Add a photo**: tap **+** on the home screen, then take a photo or pick one from the gallery
-2. **Automatic detection**: the app opens the right editor for faces or documents
+1. **Add a photo**: on the home screen, use **Smart capture** (Camera or Gallery), or pick a tool: **Scan document** or **Protect faces**
+2. **Automatic detection**: with Smart capture, the app opens the right editor for faces or documents
 3. **Faces**: choose an effect, tap faces to include or exclude them, undo if needed, then **Save** or **Share**
 4. **Documents**: check the page corners, pick a look, tap **Add page** for more pages, then **Save** the PDF and read or copy the extracted text
-5. **History**: browse past results, open the details, share or delete
+5. **History**: filter past results, open the details, share, or long-press to delete

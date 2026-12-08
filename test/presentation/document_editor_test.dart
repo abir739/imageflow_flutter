@@ -11,6 +11,7 @@ import 'package:image_flow/domain/entities/processed_image.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/quad.dart';
 import 'package:image_flow/domain/entities/scan_filter.dart';
+import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
 import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_args.dart';
@@ -218,7 +219,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.requests, [ImageSource.gallery]);
     expect(Get.currentRoute, AppRoutes.processing);
-    expect(Get.arguments, {'imagePath': '/new/page.jpg'});
+    expect(Get.arguments, {
+      'imagePath': '/new/page.jpg',
+      'mode': ProcessingType.document,
+    });
   });
 
   Future<void> addPage(
@@ -283,7 +287,7 @@ void main() {
     expect(repository.exported, hasLength(2));
     expect(p.basename(repository.exported!.first), contains('original_1_1'));
     final item = repository.saved!;
-    expect(item.title, 'Document Scan · 2 pages');
+    expect(item.title, 'Scan · 2 pages');
     expect(item.originalPath, second);
     expect(
       item.extractedText,

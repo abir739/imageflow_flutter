@@ -8,6 +8,7 @@ import 'package:image_flow/domain/entities/face_effect.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/pixel_rect.dart';
 import 'package:image_flow/domain/entities/rendered_image.dart';
+import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
 import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/face_editor/face_editor_args.dart';
@@ -252,7 +253,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.requests.last, ImageSource.gallery);
     expect(Get.currentRoute, AppRoutes.processing);
-    expect(Get.arguments, {'imagePath': '/new/photo.jpg'});
+    expect(Get.arguments, {
+      'imagePath': '/new/photo.jpg',
+      'mode': ProcessingType.face,
+    });
     expect(find.text('Processing'), findsOneWidget);
   });
 }

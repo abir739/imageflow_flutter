@@ -36,6 +36,9 @@ class HistoryLocalDataSource {
     return ProcessedItemModel.fromMap(raw).toEntity();
   }
 
+  /// One event per change to the stored items.
+  Stream<void> watch() => _box.watch().map((_) {});
+
   // Get all items sorted by newest first
   List<ProcessedItem> getAllItems() {
     return _box.values

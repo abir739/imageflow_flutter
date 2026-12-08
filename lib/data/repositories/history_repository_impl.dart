@@ -45,4 +45,7 @@ class HistoryRepositoryImpl implements HistoryRepository {
   Future<void> clear() async {
     await _localDataSource.clear();
   }
+
+  @override
+  Stream<void> watch() => _localDataSource.watch();
 }
