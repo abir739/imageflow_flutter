@@ -2,49 +2,47 @@
 
 A Flutter app that looks at a photo and knows what to do with it. Photos of people open a **privacy editor** that blurs, pixelates or greys out faces and strips location data. Photos of paper open a **document scanner** that finds the page, flattens it and saves one or more pages as a PDF with searchable text. Everything runs on the device: no uploads, no account.
 
+## Demo
+
+<table>
+  <tr>
+    <td><img src="media/scan.gif" width="250" alt="Scanning a two-page document into one PDF"/></td>
+    <td><img src="media/faces.gif" width="250" alt="Finding and pixelating eight faces in a group photo"/></td>
+    <td><img src="media/home.gif" width="250" alt="Home screen with filtered history"/></td>
+  </tr>
+  <tr>
+    <td align="center">Scan two pages into one searchable PDF</td>
+    <td align="center">Find 8 faces, pick an effect, choose who stays visible</td>
+    <td align="center">Smart capture, tools and filtered history</td>
+  </tr>
+</table>
+
+Full demo video (1:20): [media/demo.mp4](media/demo.mp4)
+
 ## Screenshots
 
-### Home & Processing
 <table>
   <tr>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/home.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/capture.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/processing_document.jpeg" width="250"/></td>
-     <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/OCR_text.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/processing_faces.jpeg" width="250"/></td>
+    <td><img src="screenshots/home.jpg" width="200"/></td>
+    <td><img src="screenshots/scan_corners.jpg" width="200"/></td>
+    <td><img src="screenshots/scan_pages.jpg" width="200"/></td>
   </tr>
   <tr>
-    <td align="center">Home Screen</td>
-    <td align="center">Image Capture</td>
-    <td align="center">Document Processing</td>
-    <td align="center">OCR Text Extraction</td>
-    <td align="center">Face Processing</td>
+    <td align="center">Home</td>
+    <td align="center">Page found on a wooden table</td>
+    <td align="center">Looks and the page strip</td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/scan_text.jpg" width="200"/></td>
+    <td><img src="screenshots/faces_editor.jpg" width="200"/></td>
+    <td><img src="screenshots/faces_result.jpg" width="200"/></td>
+  </tr>
+  <tr>
+    <td align="center">PDF with searchable text</td>
+    <td align="center">8 of 8 faces found</td>
+    <td align="center">Result: 7 faces pixelated</td>
   </tr>
 </table>
-
-### Results
-<table>
-  <tr>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/face_result_after.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/face_result_before.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/document_result.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/detail_document.jpeg" width="250"/></td>
-    <td><img src="https://github.com/abir739/imageflow_flutter/blob/main/screenshots/detail_face.jpeg" width="250"/></td>
-  </tr>
-  <tr>
-    <td align="center">Face Result After</td>
-    <td align="center">Face Result Before</td>
-    <td align="center">Document Result</td>
-    <td align="center">Detail View Document</td>
-    <td align="center">Detail View Face</td>
-  </tr>
-</table>
-
-## Video Demo
-
-You can watch the demo here:
-👉 [Watch Demo](https://drive.google.com/file/d/1KCXEYCvjSpdBM5BRiFKVArzv2kuj6vQX/view?usp=sharing)
-
 
 ## Features
 
@@ -113,7 +111,7 @@ lib/
 
 ## Tests
 
-71 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the screens (home filters and live history, tool modes, undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
+73 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the screens (home filters and live history, tool modes, undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
 
 ```bash
 flutter test
@@ -161,3 +159,7 @@ flutter test
 3. **Faces**: choose an effect, tap faces to include or exclude them, undo if needed, then **Save** or **Share**
 4. **Documents**: check the page corners, pick a look, tap **Add page** for more pages, then **Save** the PDF and read or copy the extracted text
 5. **History**: filter past results, open the details, share, or long-press to delete
+
+## Credits
+
+The photos in the demo are free to use: the astronaut group photo is by NASA (public domain), the wooden table is a CC0 photo from Wikimedia Commons, and the scanned pages are text from *Alice's Adventures in Wonderland* (public domain).

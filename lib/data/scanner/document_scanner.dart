@@ -23,6 +23,18 @@ const frameAreaRatio = 0.95;
 /// the image's longer side.
 const textFallbackMargin = 0.03;
 
+/// Width of the strips compared just inside and just outside an outline, as
+/// a share of the image's longer side.
+const edgeBandRatio = 0.015;
+
+/// An outline whose inside and outside differ by fewer gray levels than
+/// this is not a page edge.
+const minEdgeContrast = 12.0;
+
+/// Outlines with less than this share of the best contrast are dropped: they
+/// follow table texture (plank gaps, wood grain) rather than the page.
+const relativeEdgeContrast = 0.25;
+
 /// Finds the page corners in [image]. Tries, in order: an outline from edges,
 /// an outline of bright paper on a darker background, the area around
 /// [textBoxes], and finally the whole image.
@@ -70,7 +82,7 @@ DocumentDetection detectDocument(cv.Mat image, List<PixelRect> textBoxes) {
     (edges, DetectionSource.edges),
     (paper, DetectionSource.paperContrast),
   ]) {
-    final quad = _findPageOutline(binary, minArea, textCenter);
+    final quad = _findPageOutline(binary, gray, minArea, textCenter);
     if (quad != null) {
       // Bright paper filling the frame outlines the whole image: that is
       // "the page is the whole photo", not a page found on a background.
@@ -105,31 +117,82 @@ DocumentDetection detectDocument(cv.Mat image, List<PixelRect> textBoxes) {
   );
 }
 
-/// Largest 4-cornered convex outline in [binary] that is big enough and,
-/// when known, contains the text.
-Quad? _findPageOutline(cv.Mat binary, double minArea, PixelPoint? mustContain) {
+/// The page outline in [binary]: the largest 4-cornered convex outline that
+/// is big enough, contains the text when known, and has a clear edge.
+///
+/// Inner outlines count too ([cv.RETR_LIST]): on a textured table the page
+/// edge can touch the texture lines and merge with them into a bigger outer
+/// shape. Edge contrast then tells the page from that shape: paper inside and
+/// table outside differ a lot, table on both sides barely does.
+Quad? _findPageOutline(
+  cv.Mat binary,
+  cv.Mat gray,
+  double minArea,
+  PixelPoint? mustContain,
+) {
   final (contours, _) = cv.findContours(
     binary,
-    cv.RETR_EXTERNAL,
+    cv.RETR_LIST,
     cv.CHAIN_APPROX_SIMPLE,
   );
-  final candidates =
-      [
-          for (final c in contours) (contour: c, area: cv.contourArea(c)),
-        ].where((c) => c.area >= minArea).toList()
-        ..sort((a, b) => b.area.compareTo(a.area));
+  final band = math.max(
+    3,
+    (edgeBandRatio * math.max(gray.cols, gray.rows)).round(),
+  );
+  final kernel = cv.getStructuringElement(cv.MORPH_RECT, (
+    2 * band + 1,
+    2 * band + 1,
+  ));
 
-  for (final c in candidates.take(5)) {
-    final perimeter = cv.arcLength(c.contour, true);
-    final approx = cv.approxPolyDP(c.contour, 0.02 * perimeter, true);
+  final candidates = <({Quad quad, double contrast})>[];
+  for (final c in contours) {
+    final area = cv.contourArea(c);
+    if (area < minArea) continue;
+    final perimeter = cv.arcLength(c, true);
+    final approx = cv.approxPolyDP(c, 0.02 * perimeter, true);
     if (approx.length != 4 || !cv.isContourConvex(approx)) continue;
 
     final quad = Quad.ordered([
       for (final p in approx) PixelPoint(p.x.toDouble(), p.y.toDouble()),
     ]);
-    if (mustContain == null || quad.contains(mustContain)) return quad;
+    if (mustContain != null && !quad.contains(mustContain)) continue;
+    // An outline of the whole frame has no outside to compare; the caller
+    // reads it as "the page fills the photo".
+    if (area >= frameAreaRatio * gray.cols * gray.rows) return quad;
+    candidates.add((quad: quad, contrast: _edgeContrast(gray, quad, kernel)));
   }
-  return null;
+  if (candidates.isEmpty) return null;
+
+  final strongest = candidates.map((c) => c.contrast).reduce(math.max);
+  final cutoff = math.max(minEdgeContrast, relativeEdgeContrast * strongest);
+  Quad? best;
+  for (final c in candidates) {
+    if (c.contrast < cutoff) continue;
+    if (best == null || c.quad.area > best.area) best = c.quad;
+  }
+  return best;
+}
+
+/// How different the strip just inside [quad]'s edges is from the strip
+/// just outside, in gray levels. High for a page on a table (paper inside,
+/// table outside); low for outlines that follow table texture.
+double _edgeContrast(cv.Mat gray, Quad quad, cv.Mat kernel) {
+  final mask = cv.Mat.zeros(gray.rows, gray.cols, cv.MatType.CV_8UC1);
+  cv.fillPoly(
+    mask,
+    cv.VecVecPoint.fromList([
+      [for (final p in quad.corners) cv.Point(p.x.round(), p.y.round())],
+    ]),
+    cv.Scalar.all(255),
+  );
+  final inner = cv.subtract(mask, cv.erode(mask, kernel));
+  final outer = cv.subtract(cv.dilate(mask, kernel), mask);
+  final innerCount = cv.countNonZero(inner);
+  final outerCount = cv.countNonZero(outer);
+  // An outline running along the image border has little outside to compare.
+  if (innerCount == 0 || outerCount < innerCount * 0.3) return 0;
+  return (cv.mean(gray, mask: inner).val1 - cv.mean(gray, mask: outer).val1)
+      .abs();
 }
 
 /// Flattens the page inside [quad] to a straight rectangle.

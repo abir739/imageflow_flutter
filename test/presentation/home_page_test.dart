@@ -7,6 +7,7 @@ import 'package:image_flow/domain/repositories/history_repository.dart';
 import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/home/home_binding.dart';
 import 'package:image_flow/presentation/home/home_page.dart';
+import 'package:image_flow/presentation/result/result_controller.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -55,6 +56,14 @@ void main() {
             name: AppRoutes.processing,
             page: () => const Text('Processing'),
           ),
+          GetPage(
+            name: AppRoutes.result,
+            // Only "Done" matters here; onInit (loading the item) is not run.
+            page: () => TextButton(
+              onPressed: ResultController(history).done,
+              child: const Text('Done'),
+            ),
+          ),
         ],
       ),
     );
@@ -65,12 +74,7 @@ void main() {
     history.items
       ..['a'] = item('a', ProcessingType.document, 'Document Scan', 1)
       ..['b'] = item('b', ProcessingType.face, '2 faces blurred', 2)
-      ..['c'] = item(
-        'c',
-        ProcessingType.document,
-        'Scan · 3 pages',
-        3,
-      );
+      ..['c'] = item('c', ProcessingType.document, 'Scan · 3 pages', 3);
     await openHome(tester);
 
     expect(find.text('3 items'), findsOneWidget);
@@ -108,6 +112,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(history.items, isEmpty);
     expect(find.text('No scans or protected photos yet'), findsOneWidget);
+  });
+
+  testWidgets('the list still follows changes after Done on a result', (
+    tester,
+  ) async {
+    await openHome(tester);
+    Get.toNamed(AppRoutes.processing);
+    await tester.pumpAndSettle();
+    Get.offNamed(AppRoutes.result);
+    await tester.pumpAndSettle();
+
+    await history.save(item('x', ProcessingType.face, '8 faces pixelated', 5));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, AppRoutes.home);
+    expect(find.text('8 faces pixelated'), findsOneWidget);
+
+    await tester.longPress(find.text('8 faces pixelated'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(history.items, isEmpty);
+    expect(find.text('8 faces pixelated'), findsNothing);
   });
 
   testWidgets('smart capture lets the analysis decide', (tester) async {

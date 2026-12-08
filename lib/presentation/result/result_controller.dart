@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 import 'package:open_file/open_file.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/repositories/history_repository.dart';
-import '../routes/app_routes.dart';
 
 // Displays the processed result with before/after comparison
 class ResultController extends GetxController {
@@ -85,9 +84,8 @@ class ResultController extends GetxController {
     }
   }
 
-  // Done - return to home screen.
-  void done() {
-    // Clear navigation stack and go to home
-    Get.offAllNamed(AppRoutes.home);
-  }
+  /// Back to the home screen that is already open. Rebuilding it with
+  /// offAllNamed would dispose its controller while the new page still uses
+  /// it, and the history list would stop following changes.
+  void done() => Get.until((route) => route.isFirst);
 }

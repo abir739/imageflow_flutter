@@ -68,6 +68,24 @@ void main() {
       expectNear(detection.quad, pageCorners);
     });
 
+    test('finds the page on a wooden table, not the plank gaps', () {
+      // A photo-like fixture: a printed page on weathered planks, with a
+      // shadow and uneven light. The plank gaps touch the page edges and
+      // used to merge with them into a bigger outline reaching the border.
+      final image = cv.imread('test/fixtures/page_on_wood.jpg');
+      final detection = detectDocument(image, const []);
+
+      expect(detection.source, DetectionSource.edges);
+      // The page corners as placed when the fixture was made, at this size.
+      const s = 900 / 1536;
+      expectNear(detection.quad, const [
+        PixelPoint(250 * s, 300 * s),
+        PixelPoint(1290 * s, 250 * s),
+        PixelPoint(1370 * s, 1760 * s),
+        PixelPoint(190 * s, 1830 * s),
+      ], tol: 15);
+    });
+
     test('falls back to the text area when no page outline is found', () {
       // A small white label on a dark surface: too small to be a page.
       final image = cv.Mat.fromScalar(
