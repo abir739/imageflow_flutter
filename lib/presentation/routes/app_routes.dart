@@ -5,4 +5,3 @@ abstract class AppRoutes {
   static const String result = '/result';
   static const String historyDetail = '/history-detail';
 }
-

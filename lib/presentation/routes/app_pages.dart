@@ -42,7 +42,5 @@ class AppPages {
       page: HistoryDetailPage.new,
       binding: HistoryDetailBinding(),
     ),
-
   ];
 }
-

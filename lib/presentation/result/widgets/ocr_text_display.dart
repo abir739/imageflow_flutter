@@ -26,10 +26,7 @@ class OcrTextController extends GetxController {
 class OcrTextDisplay extends StatelessWidget {
   final String extractedText;
 
-  const OcrTextDisplay({
-    super.key,
-    required this.extractedText,
-  });
+  const OcrTextDisplay({super.key, required this.extractedText});
 
   void _copyToClipboard() {
     Clipboard.setData(ClipboardData(text: extractedText));
@@ -66,21 +63,25 @@ class OcrTextDisplay extends StatelessWidget {
       if (text.substring(i).toLowerCase().startsWith(query)) {
         // add text before match
         if (i > lastIndex) {
-          spans.add(TextSpan(
-            text: text.substring(lastIndex, i),
-            style: const TextStyle(color: Colors.white),
-          ));
+          spans.add(
+            TextSpan(
+              text: text.substring(lastIndex, i),
+              style: const TextStyle(color: Colors.white),
+            ),
+          );
         }
 
         // add highlighted match
-        spans.add(TextSpan(
-          text: text.substring(i, i + query.length),
-          style: const TextStyle(
-            color: Colors.black,
-            backgroundColor: Color(0xFFEC4899),
-            fontWeight: FontWeight.bold,
+        spans.add(
+          TextSpan(
+            text: text.substring(i, i + query.length),
+            style: const TextStyle(
+              color: Colors.black,
+              backgroundColor: Color(0xFFEC4899),
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ));
+        );
 
         lastIndex = i + query.length;
       }
@@ -88,10 +89,12 @@ class OcrTextDisplay extends StatelessWidget {
 
     // add remaining text
     if (lastIndex < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastIndex),
-        style: const TextStyle(color: Colors.white),
-      ));
+      spans.add(
+        TextSpan(
+          text: text.substring(lastIndex),
+          style: const TextStyle(color: Colors.white),
+        ),
+      );
     }
 
     return spans;
@@ -107,7 +110,7 @@ class OcrTextDisplay extends StatelessWidget {
         color: const Color(0xFF050816),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.white.withOpacity(0.1),
+          color: Colors.white.withValues(alpha: 0.1),
           width: 1,
         ),
       ),
@@ -146,28 +149,35 @@ class OcrTextDisplay extends StatelessWidget {
           // Search bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Obx(() => TextField(
-              controller: controller.searchController,
-              onChanged: controller.updateSearch,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Search within text...',
-                hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFFEC4899)),
-                suffixIcon: controller.searchQuery.value.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.white),
-                        onPressed: controller.clearSearch,
-                      )
-                    : null,
-                filled: true,
-                fillColor: Colors.white.withOpacity(0.05),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
+            child: Obx(
+              () => TextField(
+                controller: controller.searchController,
+                onChanged: controller.updateSearch,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search within text...',
+                  hintStyle: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.5),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Color(0xFFEC4899),
+                  ),
+                  suffixIcon: controller.searchQuery.value.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, color: Colors.white),
+                          onPressed: controller.clearSearch,
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: 0.05),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
-            )),
+            ),
           ),
 
           const SizedBox(height: 16),
@@ -176,13 +186,16 @@ class OcrTextDisplay extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
-              child: Obx(() => SelectableText.rich(
-                TextSpan(children: _buildHighlightedText(controller.searchQuery.value)),
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
+              child: Obx(
+                () => SelectableText.rich(
+                  TextSpan(
+                    children: _buildHighlightedText(
+                      controller.searchQuery.value,
+                    ),
+                  ),
+                  style: const TextStyle(fontSize: 14, height: 1.5),
                 ),
-              )),
+              ),
             ),
           ),
 
@@ -192,7 +205,7 @@ class OcrTextDisplay extends StatelessWidget {
             child: Text(
               '${extractedText.length} characters',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 fontSize: 12,
               ),
             ),

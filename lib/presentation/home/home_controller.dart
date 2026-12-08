@@ -59,10 +59,7 @@ class HomeController extends GetxController {
     Get.dialog(
       AlertDialog(
         backgroundColor: const Color(0xFF1E1E2E),
-        title: const Text(
-          'Delete Item',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text('Delete Item', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Are you sure you want to delete this item?',
           style: TextStyle(color: Colors.white70),
@@ -82,9 +79,7 @@ class HomeController extends GetxController {
                 deleteItem(itemId);
               });
             },
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
           ),
         ],

@@ -22,7 +22,7 @@ class HistoryDetailController extends GetxController {
     _loadItem();
   }
 
-  // get item from history 
+  // get item from history
   Future<void> _loadItem() async {
     try {
       isLoading.value = true;
@@ -37,7 +37,7 @@ class HistoryDetailController extends GetxController {
 
       // load from repository
       final loadedItem = await _repository.getById(itemId);
-      
+
       if (loadedItem == null) {
         throw Exception('Item not found');
       }
@@ -61,7 +61,7 @@ class HistoryDetailController extends GetxController {
 
     try {
       final result = await OpenFile.open(item.value!.outputPath);
-      
+
       if (result.type != ResultType.done) {
         Get.snackbar(
           'Error',
@@ -87,7 +87,7 @@ class HistoryDetailController extends GetxController {
   //file size for display
   String get formattedFileSize {
     if (item.value?.fileSizeBytes == null) return 'Unknown';
-    
+
     final bytes = item.value!.fileSizeBytes!;
     if (bytes < 1024) {
       return '$bytes B';
@@ -100,60 +100,52 @@ class HistoryDetailController extends GetxController {
 
   // delete item and go back
   Future<void> deleteItem() async {
-  if (item.value == null) return;
+    if (item.value == null) return;
 
-  try {
-    final itemId = item.value!.id;
-    await _repository.delete(itemId);
-    
-    // Navigate back first
-    Get.back();
-    
-    // Show success message after navigation
-    Get.snackbar(
-      'Deleted',
-      'Item removed from history',
-      snackPosition: SnackPosition.BOTTOM,
-    );
-  } catch (e) {
-    Get.snackbar(
-      'Error',
-      'Failed to delete: $e',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    try {
+      final itemId = item.value!.id;
+      await _repository.delete(itemId);
+
+      // Navigate back first
+      Get.back();
+
+      // Show success message after navigation
+      Get.snackbar(
+        'Deleted',
+        'Item removed from history',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to delete: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
   }
-}
 
   // Show delete confirmation dialog
- void showDeleteConfirmation() {
-  Get.dialog(
-    AlertDialog(
-      backgroundColor: const Color(0xFF1E1E2E),
-      title: const Text(
-        'Delete Item',
-        style: TextStyle(color: Colors.white),
-      ),
-      content: const Text(
-        'Are you sure you want to delete this item?',
-        style: TextStyle(color: Colors.white70),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back(),
-          child: const Text('Cancel'),
+  void showDeleteConfirmation() {
+    Get.dialog(
+      AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2E),
+        title: const Text('Delete Item', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'Are you sure you want to delete this item?',
+          style: TextStyle(color: Colors.white70),
         ),
-        TextButton(
-          onPressed: () async {
-            Get.back(); // Close dialog
-            await deleteItem(); // Then delete and navigate
-          },
-          style: TextButton.styleFrom(
-            foregroundColor: Colors.red,
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              Get.back(); // Close dialog
+              await deleteItem(); // Then delete and navigate
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
           ),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
 }

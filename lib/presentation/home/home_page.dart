@@ -53,13 +53,13 @@ class HomePage extends GetView<HomeController> {
           Icon(
             Icons.image_outlined,
             size: 80,
-            color: Colors.white.withOpacity(0.3),
+            color: Colors.white.withValues(alpha: 0.3),
           ),
           const SizedBox(height: 16),
           Text(
             'No processed images yet',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 18,
             ),
           ),
@@ -67,7 +67,7 @@ class HomePage extends GetView<HomeController> {
           Text(
             'Tap + to get started',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.4),
+              color: Colors.white.withValues(alpha: 0.4),
               fontSize: 14,
             ),
           ),
@@ -77,35 +77,32 @@ class HomePage extends GetView<HomeController> {
   }
 
   // Grid layout of processed items
-Widget _buildHistoryGrid() {
-  return Padding(
-    padding: const EdgeInsets.all(16.0),
-    child: GridView.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.85,
+  Widget _buildHistoryGrid() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: GridView.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+          childAspectRatio: 0.85,
+        ),
+        itemCount: controller.items.length,
+        itemBuilder: (context, index) {
+          final item = controller.items[index];
+          return _HistoryCard(
+            item: item,
+            onTap: () => controller.navigateToDetail(item.id),
+          );
+        },
       ),
-      itemCount: controller.items.length,
-      itemBuilder: (context, index) {
-        final item = controller.items[index];
-        return _HistoryCard(
-          item: item,
-          onTap: () => controller.navigateToDetail(item.id),
-        );
-      },
-    ),
-  );
-}
+    );
+  }
 }
 
 // history card widget
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({
-    required this.item,
-    required this.onTap,
-  });
+  const _HistoryCard({required this.item, required this.onTap});
 
   final ProcessedItem item;
   final VoidCallback onTap;
@@ -114,7 +111,7 @@ class _HistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // Get controller to access delete method
     final controller = Get.find<HomeController>();
-    
+
     return GestureDetector(
       onTap: onTap,
       onLongPress: () => controller.showDeleteConfirmation(item.id),
@@ -123,7 +120,7 @@ class _HistoryCard extends StatelessWidget {
           color: const Color(0xFF1E1E2E),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -153,7 +150,7 @@ class _HistoryCard extends StatelessWidget {
                   Text(
                     _formatDate(item.createdAt),
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 12,
                     ),
                   ),
@@ -178,11 +175,9 @@ class _HistoryCard extends StatelessWidget {
         return Container(
           color: const Color(0xFF2D2D3D),
           child: Icon(
-            item.type == ProcessingType.face
-                ? Icons.face
-                : Icons.description,
+            item.type == ProcessingType.face ? Icons.face : Icons.description,
             size: 48,
-            color: Colors.white.withOpacity(0.3),
+            color: Colors.white.withValues(alpha: 0.3),
           ),
         );
       },
@@ -196,8 +191,8 @@ class _HistoryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isFace
-            ? const Color(0xFFEC4899).withOpacity(0.2)
-            : const Color(0xFF8B5CF6).withOpacity(0.2),
+            ? const Color(0xFFEC4899).withValues(alpha: 0.2)
+            : const Color(0xFF8B5CF6).withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
@@ -212,9 +207,7 @@ class _HistoryCard extends StatelessWidget {
           Text(
             isFace ? 'Face Processed' : 'Document Scan',
             style: TextStyle(
-              color: isFace
-                  ? const Color(0xFFEC4899)
-                  : const Color(0xFF8B5CF6),
+              color: isFace ? const Color(0xFFEC4899) : const Color(0xFF8B5CF6),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -228,6 +221,4 @@ class _HistoryCard extends StatelessWidget {
   String _formatDate(DateTime date) {
     return DateFormat('MMM d, y').format(date);
   }
-
-  
 }

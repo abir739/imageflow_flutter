@@ -26,7 +26,7 @@ class ProcessedItemModel {
     this.extractedText,
   });
 
-  // De domain entity vers model 
+  // De domain entity vers model
   factory ProcessedItemModel.fromEntity(ProcessedItem entity) {
     return ProcessedItemModel(
       id: entity.id,
@@ -37,8 +37,7 @@ class ProcessedItemModel {
       thumbnailPath: entity.thumbnailPath,
       title: entity.title,
       fileSizeBytes: entity.fileSizeBytes,
-      extractedText:entity.extractedText,
-
+      extractedText: entity.extractedText,
     );
   }
 

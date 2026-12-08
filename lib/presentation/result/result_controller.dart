@@ -39,7 +39,7 @@ class ResultController extends GetxController {
 
       // Load from repository
       final loadedItem = await _repository.getById(itemId);
-      
+
       if (loadedItem == null) {
         throw Exception('Item not found');
       }
@@ -68,7 +68,7 @@ class ResultController extends GetxController {
 
     try {
       final result = await OpenFile.open(item.value!.outputPath);
-      
+
       if (result.type != ResultType.done) {
         Get.snackbar(
           'Error',

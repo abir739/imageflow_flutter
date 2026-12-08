@@ -8,15 +8,12 @@ class CapturePage extends GetView<CaptureController> {
 
   @override
   Widget build(BuildContext context) {
-
     // Show bottom sheet when page opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showSourcePicker(context);
     });
 
-    return const Scaffold(
-      backgroundColor: Colors.transparent,
-    );
+    return const Scaffold(backgroundColor: Colors.transparent);
   }
 
   // Show bottom sheet with camera/gallery options.
@@ -26,11 +23,9 @@ class CapturePage extends GetView<CaptureController> {
         child: Container(
           decoration: const BoxDecoration(
             color: Color(0xFF1E1E2E),
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(20),
-            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-           padding: EdgeInsets.only(
+          padding: EdgeInsets.only(
             left: 24,
             right: 24,
             top: 24,
@@ -45,7 +40,7 @@ class CapturePage extends GetView<CaptureController> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.3),
+                  color: Colors.white.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -60,7 +55,7 @@ class CapturePage extends GetView<CaptureController> {
                 ),
               ),
               const SizedBox(height: 24),
-        
+
               // Camera option
               _SourceOption(
                 icon: Icons.camera_alt,
@@ -70,9 +65,9 @@ class CapturePage extends GetView<CaptureController> {
                   controller.pickFromCamera();
                 },
               ),
-        
+
               const SizedBox(height: 16),
-        
+
               // Gallery option
               _SourceOption(
                 icon: Icons.photo_library,
@@ -82,24 +77,21 @@ class CapturePage extends GetView<CaptureController> {
                   controller.pickFromGallery();
                 },
               ),
-        
+
               const SizedBox(height: 16),
-        
+
               // Cancel button
               TextButton(
                 onPressed: () {
                   Get.back(); // Close bottom sheet
                   Get.back(); // Go back to home
                 },
-                 style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(
-                    color: Colors.white60,
-                    fontSize: 16,
-                  ),
+                  style: TextStyle(color: Colors.white60, fontSize: 16),
                 ),
               ),
             ],
@@ -141,7 +133,7 @@ class _SourceOption extends StatelessWidget {
           color: const Color(0xFF2D2D3D),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -150,14 +142,10 @@ class _SourceOption extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEC4899).withOpacity(0.2),
+                color: const Color(0xFFEC4899).withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                icon,
-                color: const Color(0xFFEC4899),
-                size: 24,
-              ),
+              child: Icon(icon, color: const Color(0xFFEC4899), size: 24),
             ),
             const SizedBox(width: 16),
             Text(
@@ -171,7 +159,7 @@ class _SourceOption extends StatelessWidget {
             const Spacer(),
             Icon(
               Icons.arrow_forward_ios,
-              color: Colors.white.withOpacity(0.4),
+              color: Colors.white.withValues(alpha: 0.4),
               size: 16,
             ),
           ],
@@ -180,4 +168,3 @@ class _SourceOption extends StatelessWidget {
     );
   }
 }
-

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'core/app_binding.dart';
 import 'data/datasources/history_local_data_source.dart';
 import 'presentation/routes/app_pages.dart';
 import 'presentation/routes/app_routes.dart';
@@ -16,15 +17,18 @@ Future<void> main() async {
   runApp(const ImageFlowApp());
 }
 
-// router
 class ImageFlowApp extends StatelessWidget {
-  const ImageFlowApp({super.key});
+  const ImageFlowApp({super.key, this.initialBinding});
+
+  /// App-wide services. Defaults to [AppBinding]; tests pass fakes.
+  final Bindings? initialBinding;
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
       title: 'ImageFlow',
       debugShowCheckedModeBanner: false,
+      initialBinding: initialBinding ?? AppBinding(),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         scaffoldBackgroundColor: const Color(0xFF050816),
@@ -35,4 +39,3 @@ class ImageFlowApp extends StatelessWidget {
     );
   }
 }
-

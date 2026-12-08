@@ -9,33 +9,33 @@ class ProcessingPage extends GetView<ProcessingController> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      // Prevent back navigation during processing
-      onWillPop: () async {
-        return controller.status.value == ProcessingStatus.error;
-      },
-      child: Scaffold(
-        backgroundColor: const Color(0xFF050816),
-        appBar: AppBar(
+    // Back navigation is blocked while processing, allowed once it failed.
+    return Obx(
+      () => PopScope(
+        canPop: controller.status.value == ProcessingStatus.error,
+        child: Scaffold(
           backgroundColor: const Color(0xFF050816),
-          elevation: 0,
-          title: const Text(
-            'Processing',
-            style: TextStyle(color: Colors.white),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF050816),
+            elevation: 0,
+            title: const Text(
+              'Processing',
+              style: TextStyle(color: Colors.white),
+            ),
+            centerTitle: true,
+            automaticallyImplyLeading: false,
           ),
-          centerTitle: true,
-          automaticallyImplyLeading: false,
-        ),
-        body: SafeArea(
-          child: Obx(() {
-            // Show error state
-            if (controller.status.value == ProcessingStatus.error) {
-              return _buildErrorState();
-            }
+          body: SafeArea(
+            child: Obx(() {
+              // Show error state
+              if (controller.status.value == ProcessingStatus.error) {
+                return _buildErrorState();
+              }
 
-            // Show processing state
-            return _buildProcessingState();
-          }),
+              // Show processing state
+              return _buildProcessingState();
+            }),
+          ),
         ),
       ),
     );
@@ -57,7 +57,7 @@ class ProcessingPage extends GetView<ProcessingController> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha: 0.1),
                       width: 2,
                     ),
                   ),
@@ -98,20 +98,22 @@ class ProcessingPage extends GetView<ProcessingController> {
           const SizedBox(height: 24),
 
           // Status text
-          Obx(() => Text(
-                controller.status.value.description,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                ),
-              )),
+          Obx(
+            () => Text(
+              controller.status.value.description,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
 
           const SizedBox(height: 8),
           Text(
             'Please wait...',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 14,
             ),
           ),
@@ -131,7 +133,7 @@ class ProcessingPage extends GetView<ProcessingController> {
             Icon(
               Icons.error_outline,
               size: 80,
-              color: Colors.red.withOpacity(0.8),
+              color: Colors.red.withValues(alpha: 0.8),
             ),
             const SizedBox(height: 24),
             const Text(
@@ -143,7 +145,7 @@ class ProcessingPage extends GetView<ProcessingController> {
               ),
             ),
             const SizedBox(height: 12),
-            
+
             // Error message with better visibility
             Container(
               padding: const EdgeInsets.all(16),
@@ -151,22 +153,22 @@ class ProcessingPage extends GetView<ProcessingController> {
                 color: const Color(0xFF1E1E2E),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: Colors.red.withOpacity(0.3),
+                  color: Colors.red.withValues(alpha: 0.3),
                   width: 1,
                 ),
               ),
               child: Text(
                 controller.errorMessage.value,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 14,
                 ),
                 textAlign: TextAlign.center,
               ),
             ),
-            
+
             const SizedBox(height: 32),
-            
+
             // Go Back button - Fixed
             SizedBox(
               width: double.infinity,

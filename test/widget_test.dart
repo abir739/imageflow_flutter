@@ -1,20 +1,47 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:get/get.dart';
+import 'package:image_flow/domain/entities/processed_item.dart';
+import 'package:image_flow/domain/repositories/history_repository.dart';
 import 'package:image_flow/main.dart';
 
-void main() {
-  testWidgets('App boots to HomePage', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const ImageFlowApp());
+/// In-memory history, so the app starts without Hive or plugins.
+class FakeHistoryRepository implements HistoryRepository {
+  final items = <String, ProcessedItem>{};
 
-    // Verify that the skeleton home screen is shown.
-    expect(find.text('Home Screen (skeleton)'), findsOneWidget);
+  @override
+  Future<List<ProcessedItem>> getAll() async => items.values.toList();
+
+  @override
+  Future<ProcessedItem?> getById(String id) async => items[id];
+
+  @override
+  Future<void> save(ProcessedItem item) async => items[item.id] = item;
+
+  @override
+  Future<void> delete(String id) async => items.remove(id);
+
+  @override
+  Future<void> clear() async => items.clear();
+}
+
+class TestBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.put<HistoryRepository>(FakeHistoryRepository(), permanent: true);
+  }
+}
+
+void main() {
+  tearDown(Get.reset);
+
+  testWidgets('app starts on the home screen with an empty history', (
+    tester,
+  ) async {
+    await tester.pumpWidget(ImageFlowApp(initialBinding: TestBinding()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ImageFlow'), findsOneWidget);
+    expect(find.text('No processed images yet'), findsOneWidget);
+    expect(find.text('Tap + to get started'), findsOneWidget);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import 'history_detail_controller.dart';
 
@@ -37,9 +38,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
       body: Obx(() {
         if (controller.isLoading.value) {
           return const Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFFEC4899),
-            ),
+            child: CircularProgressIndicator(color: Color(0xFFEC4899)),
           );
         }
 
@@ -64,8 +63,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
               const SizedBox(height: 24),
 
               // actions section
-              if (item.type == ProcessingType.document)
-                _buildActionsSection(),
+              if (item.type == ProcessingType.document) _buildActionsSection(),
 
               const SizedBox(height: 24),
             ],
@@ -76,17 +74,14 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
   }
 
   //content : image or pdf icon
-  Widget _buildMainContent(item) {
+  Widget _buildMainContent(ProcessedItem item) {
     if (item.type == ProcessingType.face) {
       // show processed image
       return Padding(
         padding: const EdgeInsets.all(24.0),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.file(
-            File(item.outputPath),
-            fit: BoxFit.contain,
-          ),
+          child: Image.file(File(item.outputPath), fit: BoxFit.contain),
         ),
       );
     } else {
@@ -97,10 +92,10 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
           child: Container(
             padding: const EdgeInsets.all(48),
             decoration: BoxDecoration(
-              color: const Color(0xFFEC4899).withOpacity(0.1),
+              color: const Color(0xFFEC4899).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: const Color(0xFFEC4899).withOpacity(0.3),
+                color: const Color(0xFFEC4899).withValues(alpha: 0.3),
                 width: 2,
               ),
             ),
@@ -116,7 +111,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
   }
 
   // metadata section + details
-  Widget _buildMetadataSection(item) {
+  Widget _buildMetadataSection(ProcessedItem item) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Container(
@@ -125,7 +120,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
           color: const Color(0xFF1E1E2E),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -211,7 +206,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             Icon(
               Icons.error_outline,
               size: 80,
-              color: Colors.red.withOpacity(0.8),
+              color: Colors.red.withValues(alpha: 0.8),
             ),
             const SizedBox(height: 24),
             const Text(
@@ -226,7 +221,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             Text(
               controller.errorMessage.value,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: Colors.white.withValues(alpha: 0.7),
                 fontSize: 14,
               ),
               textAlign: TextAlign.center,
@@ -266,11 +261,7 @@ class _MetadataRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: const Color(0xFFEC4899),
-        ),
+        Icon(icon, size: 20, color: const Color(0xFFEC4899)),
         const SizedBox(width: 12),
         Expanded(
           child: Row(
@@ -279,7 +270,7 @@ class _MetadataRow extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: Colors.white.withValues(alpha: 0.6),
                   fontSize: 14,
                 ),
               ),

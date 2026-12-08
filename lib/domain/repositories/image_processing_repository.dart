@@ -1,32 +1,35 @@
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'dart:ui'; // For Rect
-import 'package:image_flow/domain/entities/processed_item.dart';
-import 'package:image_flow/domain/entities/processing_type.dart';
+import '../entities/image_analysis.dart';
+import '../entities/pixel_rect.dart';
+import '../entities/processed_image.dart';
+import '../entities/processed_item.dart';
 
+/// Image processing pipeline. [id] names the files a step writes, so every
+/// file of one history item shares it.
 abstract class ImageProcessingRepository {
-  // detect content type face or doc in an image
-  Future<ProcessingType> detectContentType(String imagePath);
+  /// Runs face detection and OCR once on the image.
+  Future<ImageAnalysis> analyze(String imagePath);
 
-  // face-specific methods
-  Future<List<Face>> detectFaces(String imagePath);
-  Future<String> applyBwFilterToFaces(String imagePath, List<Face> faces);
+  /// Copies the input image into app storage so it outlives the picker cache.
+  Future<String> persistOriginal(String imagePath, String id);
 
-  // document-specific methods
-  Future<Rect?> detectDocumentBoundaries(String imagePath);
-  Future<String> cropImage(String imagePath, Rect boundaries);
-  Future<String> enhanceContrast(String imagePath);
-  Future<String> generatePdf(String imagePath);
+  /// Turns every face region black & white; writes the result and a thumbnail.
+  Future<ProcessedImage> applyBwFilterToFaces(
+    String imagePath,
+    List<PixelRect> faces,
+    String id,
+  );
 
-  // Common
-  Future<String> generateThumbnail(String imagePath);
+  /// Crops to the paper around [textBoxes] and enhances contrast. The output is
+  /// a temporary image meant for [generatePdf]; the thumbnail is permanent.
+  Future<ProcessedImage> enhanceDocument(
+    String imagePath,
+    List<PixelRect> textBoxes,
+    String id,
+  );
 
-  // Save processed item to storage and history
+  /// Builds a one-page PDF from the image written by [enhanceDocument], then
+  /// deletes that temporary image.
+  Future<String> generatePdf(String enhancedImagePath, String id);
+
   Future<void> saveProcessingResult(ProcessedItem result);
-
-
-  Future<ProcessedItem> processFaceImage(String imagePath);
-  Future<ProcessedItem> processDocumentImage(String imagePath);
-
-// methode to extract text from document file
-   Future<String> extractText(String imagePath);
 }

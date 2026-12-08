@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import 'result_controller.dart';
 import 'widgets/ocr_text_display.dart';
@@ -22,7 +23,7 @@ class ResultPage extends GetView<ResultController> {
         title: Obx(() {
           final item = controller.item.value;
           if (item == null) return const SizedBox.shrink();
-          
+
           return Text(
             item.type == ProcessingType.face ? 'Face Result' : 'PDF Created',
             style: const TextStyle(color: Colors.white),
@@ -34,18 +35,16 @@ class ResultPage extends GetView<ResultController> {
         child: Obx(() {
           if (controller.isLoading.value) {
             return const Center(
-              child: CircularProgressIndicator(
-                color: Color(0xFFEC4899),
-              ),
+              child: CircularProgressIndicator(color: Color(0xFFEC4899)),
             );
           }
-        
+
           if (controller.item.value == null) {
             return _buildErrorState();
           }
-        
+
           final item = controller.item.value!;
-        
+
           // Show appropriate result based on type
           return item.type == ProcessingType.face
               ? _buildFaceResult(item)
@@ -56,10 +55,9 @@ class ResultPage extends GetView<ResultController> {
   }
 
   // Face processing result + before/after comparison
-  Widget _buildFaceResult(item) {
+  Widget _buildFaceResult(ProcessedItem item) {
     return Column(
       children: [
-
         // Before/After toggle
         Padding(
           padding: const EdgeInsets.all(16.0),
@@ -106,10 +104,7 @@ class ResultPage extends GetView<ResultController> {
                       ? item.originalPath
                       : item.outputPath;
 
-                  return Image.file(
-                    File(imagePath),
-                    fit: BoxFit.contain,
-                  );
+                  return Image.file(File(imagePath), fit: BoxFit.contain);
                 }),
               ),
             ),
@@ -144,14 +139,14 @@ class ResultPage extends GetView<ResultController> {
     );
   }
 
-  // document processing + PDF preview + OCR Text 
-  Widget _buildDocumentResult(item) {
-    return SingleChildScrollView( 
+  // document processing + PDF preview + OCR Text
+  Widget _buildDocumentResult(ProcessedItem item) {
+    return SingleChildScrollView(
       child: Column(
         children: [
           // PDF icon and info
           SizedBox(
-            height: 400, 
+            height: 400,
             child: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -159,10 +154,10 @@ class ResultPage extends GetView<ResultController> {
                   Container(
                     padding: const EdgeInsets.all(32),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEC4899).withOpacity(0.1),
+                      color: const Color(0xFFEC4899).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: const Color(0xFFEC4899).withOpacity(0.3),
+                        color: const Color(0xFFEC4899).withValues(alpha: 0.3),
                         width: 2,
                       ),
                     ),
@@ -190,7 +185,7 @@ class ResultPage extends GetView<ResultController> {
                     Text(
                       '${(item.fileSizeBytes! / 1024).toStringAsFixed(1)} KB',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.6),
+                        color: Colors.white.withValues(alpha: 0.6),
                         fontSize: 14,
                       ),
                     ),
@@ -217,10 +212,8 @@ class ResultPage extends GetView<ResultController> {
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 300, 
-                    child: OcrTextDisplay(
-                      extractedText: item.extractedText!,
-                    ),
+                    height: 300,
+                    child: OcrTextDisplay(extractedText: item.extractedText!),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -228,12 +221,10 @@ class ResultPage extends GetView<ResultController> {
             ),
 
           // Buttons
-          
           Padding(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               children: [
-                
                 // Open PDF button
                 SizedBox(
                   width: double.infinity,
@@ -298,7 +289,7 @@ class ResultPage extends GetView<ResultController> {
             Icon(
               Icons.error_outline,
               size: 80,
-              color: Colors.red.withOpacity(0.8),
+              color: Colors.red.withValues(alpha: 0.8),
             ),
             const SizedBox(height: 24),
             const Text(
@@ -313,7 +304,7 @@ class ResultPage extends GetView<ResultController> {
             Text(
               controller.errorMessage.value,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: Colors.white.withValues(alpha: 0.7),
                 fontSize: 14,
               ),
               textAlign: TextAlign.center,
@@ -359,13 +350,13 @@ class _ToggleButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFFEC4899).withOpacity(0.2)
+              ? const Color(0xFFEC4899).withValues(alpha: 0.2)
               : const Color(0xFF1E1E2E),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
                 ? const Color(0xFFEC4899)
-                : Colors.white.withOpacity(0.1),
+                : Colors.white.withValues(alpha: 0.1),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -384,8 +375,8 @@ class _ToggleButton extends StatelessWidget {
               sublabel,
               style: TextStyle(
                 color: isSelected
-                    ? const Color(0xFFEC4899).withOpacity(0.8)
-                    : Colors.white.withOpacity(0.6),
+                    ? const Color(0xFFEC4899).withValues(alpha: 0.8)
+                    : Colors.white.withValues(alpha: 0.6),
                 fontSize: 12,
               ),
             ),

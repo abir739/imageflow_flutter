@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/logger.dart';
 import '../routes/app_routes.dart';
 
 // Responsibilities:
@@ -15,7 +16,7 @@ class CaptureController extends GetxController {
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 85, 
+        imageQuality: 85,
         maxWidth: 1920,
         maxHeight: 1920,
       );
@@ -24,7 +25,7 @@ class CaptureController extends GetxController {
         _navigateToProcessing(image.path);
       } else {
         // si User cancelled camera
-        Get.back(); 
+        Get.back();
       }
     } catch (e) {
       _handleError('Failed to capture image', e);
@@ -62,28 +63,21 @@ class CaptureController extends GetxController {
         'Selected image not found',
         snackPosition: SnackPosition.BOTTOM,
       );
-      Get.back(); 
+      Get.back();
       return;
     }
 
     // Navigate to processing screen with image path
-    Get.offNamed(
-      AppRoutes.processing,
-      arguments: {'imagePath': imagePath},
-    );
+    Get.offNamed(AppRoutes.processing, arguments: {'imagePath': imagePath});
   }
 
   // Handle errors with user-friendly messages.
   void _handleError(String message, Object error) {
     // Log error for debugging
-    print('CaptureController Error: $error');
+    logDebug('Image picking failed', error: error);
 
     // Show user-friendly message
-    Get.snackbar(
-      'Error',
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    Get.snackbar('Error', message, snackPosition: SnackPosition.BOTTOM);
 
     Get.back();
   }

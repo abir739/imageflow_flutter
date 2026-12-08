@@ -9,4 +9,3 @@ class CaptureBinding extends Bindings {
     Get.lazyPut<CaptureController>(() => CaptureController());
   }
 }
-

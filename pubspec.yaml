@@ -1,5 +1,5 @@
 name: image_flow
-description: "A new Flutter project."
+description: "Flutter app that detects faces or documents with ML Kit: B&W face filter, document scan to PDF and OCR."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -40,6 +40,7 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
 
+  path: ^1.9.0
   path_provider: ^2.1.2
   intl: ^0.20.2
   image_picker: ^1.2.1
