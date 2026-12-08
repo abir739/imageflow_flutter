@@ -20,10 +20,12 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     return Obx(() {
       final onCorners = controller.step.value == EditorStep.corners;
       return PopScope(
-        // System back on the filter step returns to the corners step.
-        canPop: onCorners,
+        // Back on the filter step returns to the corners step; on the
+        // corners step it asks what to do with the unsaved photo.
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) controller.backToCorners();
+          if (didPop) return;
+          onCorners ? controller.leave() : controller.backToCorners();
         },
         child: Scaffold(
           backgroundColor: _background,
@@ -35,7 +37,9 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
             title: Text(onCorners ? 'Adjust corners' : 'Choose a look'),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
-              onPressed: onCorners ? Get.back : controller.backToCorners,
+              onPressed: onCorners
+                  ? controller.leave
+                  : controller.backToCorners,
             ),
           ),
           body: SafeArea(

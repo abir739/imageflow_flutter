@@ -1,16 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/logger.dart';
 import '../../domain/entities/image_analysis.dart';
-import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_status.dart';
 import '../../domain/entities/processing_type.dart';
 import '../../domain/errors/processing_exception.dart';
 import '../../domain/repositories/image_processing_repository.dart';
 import '../document_editor/document_editor_args.dart';
+import '../face_editor/face_editor_args.dart';
 import '../routes/app_routes.dart';
 
 /// Runs the processing pipeline and exposes its progress to the UI.
@@ -64,11 +62,19 @@ class ProcessingController extends GetxController {
 
       switch (analysis.type) {
         case ProcessingType.face:
-          final result = await _processFaces(analysis, id);
-          _step(ProcessingStatus.savingResult);
-          await _repository.saveProcessingResult(result);
+          final original = await _repository.persistOriginal(
+            imagePath.value,
+            id,
+          );
           _step(ProcessingStatus.completed);
-          Get.offNamed(AppRoutes.result, arguments: {'itemId': result.id});
+          Get.offNamed(
+            AppRoutes.faceEditor,
+            arguments: FaceEditorArgs(
+              id: id,
+              imagePath: original,
+              faces: analysis.faces,
+            ),
+          );
         case ProcessingType.document:
           final args = await _detectDocument(analysis, id);
           _step(ProcessingStatus.completed);
@@ -93,29 +99,6 @@ class ProcessingController extends GetxController {
         margin: const EdgeInsets.all(16),
       );
     }
-  }
-
-  Future<ProcessedItem> _processFaces(ImageAnalysis analysis, String id) async {
-    _step(ProcessingStatus.applyingFaceFilter);
-    final original = await _repository.persistOriginal(imagePath.value, id);
-    final processed = await _repository.applyBwFilterToFaces(
-      original,
-      analysis.faces,
-      id,
-    );
-
-    return ProcessedItem(
-      id: id,
-      type: ProcessingType.face,
-      createdAt: DateTime.now(),
-      originalPath: original,
-      outputPath: processed.outputPath,
-      thumbnailPath: processed.thumbnailPath,
-      title: analysis.faces.length == 1
-          ? 'Face Processed'
-          : '${analysis.faces.length} Faces Processed',
-      fileSizeBytes: await File(processed.outputPath).length(),
-    );
   }
 
   /// Finds the page corners; the user checks them in the document editor,

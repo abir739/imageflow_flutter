@@ -9,6 +9,7 @@ import '../data/repositories/history_repository_impl.dart';
 import '../data/repositories/image_processing_repository_impl.dart';
 import '../domain/repositories/history_repository.dart';
 import '../domain/repositories/image_processing_repository.dart';
+import '../presentation/common/photo_picker.dart';
 
 /// App-wide services, registered once at startup. Route bindings only
 /// register their controller.
@@ -29,6 +30,7 @@ class AppBinding extends Bindings {
       ),
       permanent: true,
     );
+    Get.put<PhotoPicker>(PhotoPicker(), permanent: true);
 
     // Not awaited: startup must not wait for disk cleanup.
     unawaited(Get.find<ImageProcessingRepository>().cleanUpStorage());

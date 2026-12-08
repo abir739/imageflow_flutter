@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -9,7 +8,7 @@ import '../../domain/entities/document_detection.dart';
 import '../../domain/entities/pixel_rect.dart';
 import '../../domain/entities/quad.dart';
 import '../../domain/entities/scan_filter.dart';
-import '../../domain/errors/processing_exception.dart';
+import '../opencv/opencv_io.dart';
 import 'document_scanner.dart';
 
 // File-level scanner jobs, each run on a short-lived background isolate.
@@ -36,22 +35,14 @@ Future<void> renderScanInBackground(RenderScanJob job) =>
 Future<void> exportInBackground(ExportJob job) =>
     Isolate.run(() => runExportJob(job));
 
-/// Reads an image as BGR with its EXIF orientation applied (OpenCV's default),
-/// matching the upright coordinates ML Kit reports.
-cv.Mat readUpright(String path) {
-  final image = cv.imread(path, flags: cv.IMREAD_COLOR);
-  if (image.isEmpty) throw const ProcessingException.unreadableImage();
-  return image;
-}
-
 void runRenderScanJob(RenderScanJob job) {
   final page = warpToRectangle(readUpright(job.imagePath), job.quad);
-  _writeJpg(job.outputPath, applyScanFilter(page, job.filter), quality: 92);
+  writeJpg(job.outputPath, applyScanFilter(page, job.filter), quality: 92);
 }
 
 Future<void> runExportJob(ExportJob job) async {
   final scan = readUpright(job.scanPath);
-  _writeJpg(job.thumbnailPath, thumbnailOf(scan), quality: 85);
+  writeJpg(job.thumbnailPath, thumbnailOf(scan), quality: 85);
 
   final image = pw.MemoryImage(File(job.scanPath).readAsBytesSync());
   final pdf = pw.Document()
@@ -63,13 +54,4 @@ Future<void> runExportJob(ExportJob job) async {
       ),
     );
   File(job.pdfPath).writeAsBytesSync(await pdf.save());
-}
-
-void _writeJpg(String path, cv.Mat image, {required int quality}) {
-  final ok = cv.imwrite(
-    path,
-    image,
-    params: cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, quality]),
-  );
-  if (!ok) throw FileSystemException('Could not write image', path);
 }

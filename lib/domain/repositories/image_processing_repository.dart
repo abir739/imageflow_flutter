@@ -1,9 +1,12 @@
 import '../entities/document_detection.dart';
+import '../entities/face_effect.dart';
+import '../entities/face_region.dart';
 import '../entities/image_analysis.dart';
 import '../entities/pixel_rect.dart';
 import '../entities/processed_image.dart';
 import '../entities/processed_item.dart';
 import '../entities/quad.dart';
+import '../entities/rendered_image.dart';
 import '../entities/scan_filter.dart';
 
 /// Image processing pipeline. [id] names the files a step writes, so every
@@ -15,12 +18,17 @@ abstract class ImageProcessingRepository {
   /// Copies the input image into app storage so it outlives the picker cache.
   Future<String> persistOriginal(String imagePath, String id);
 
-  /// Turns every face region black & white; writes the result and a thumbnail.
-  Future<ProcessedImage> applyBwFilterToFaces(
+  /// Applies [effect] to [faces] and writes a temporary preview, which
+  /// [exportImage] turns into the saved result.
+  Future<RenderedImage> renderFaces(
     String imagePath,
-    List<PixelRect> faces,
+    List<FaceRegion> faces,
+    FaceEffect effect,
     String id,
   );
+
+  /// Saves a [renderFaces] preview as the result image, with a thumbnail.
+  Future<ProcessedImage> exportImage(String renderPath, String id);
 
   /// Proposes the page corners. [textBoxes] help pick the right outline and
   /// are the fallback when no outline is found.

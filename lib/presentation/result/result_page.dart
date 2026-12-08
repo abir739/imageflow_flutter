@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
+import '../common/share_item.dart';
 import 'result_controller.dart';
 import 'widgets/ocr_text_display.dart';
 
@@ -25,11 +26,24 @@ class ResultPage extends GetView<ResultController> {
           if (item == null) return const SizedBox.shrink();
 
           return Text(
-            item.type == ProcessingType.face ? 'Face Result' : 'PDF Created',
+            item.type == ProcessingType.face
+                ? 'Faces protected'
+                : 'PDF Created',
             style: const TextStyle(color: Colors.white),
           );
         }),
         centerTitle: true,
+        actions: [
+          Obx(() {
+            final item = controller.item.value;
+            if (item == null) return const SizedBox.shrink();
+            return IconButton(
+              tooltip: 'Share',
+              icon: const Icon(Icons.share_outlined, color: Colors.white),
+              onPressed: () => shareItem(item),
+            );
+          }),
+        ],
       ),
       body: SafeArea(
         child: Obx(() {
@@ -79,7 +93,7 @@ class ResultPage extends GetView<ResultController> {
               Expanded(
                 child: _ToggleButton(
                   label: 'After',
-                  sublabel: 'B&W',
+                  sublabel: 'Protected',
                   isSelected: !controller.showBefore.value,
                   onTap: () {
                     if (controller.showBefore.value) {

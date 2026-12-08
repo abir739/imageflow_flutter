@@ -1,6 +1,6 @@
 # ImageFlow - Smart Image Processing App
 
-An intelligent Flutter application that automatically detects and processes images using ML Kit. Supports face detection with B&W filtering and document scanning with OCR text extraction.
+A Flutter app that looks at a photo and knows what to do with it. Photos of people open a **privacy editor** that blurs, pixelates or greys out faces and strips location data. Photos of paper open a **document scanner** that finds the page, flattens it and saves it as a PDF with searchable text. Everything runs on the device: no uploads, no account.
 
 ## Screenshots
 
@@ -48,148 +48,112 @@ You can watch the demo here:
 
 ## Features
 
-- **Smart Content Detection** — Automatically identifies faces or documents using face + text analysis
-- **Face Processing** — Applies black & white filter to all detected faces (supports multiple faces)
-- **Document Processing** — Detects document region based on text and paper color, enhances contrast, and exports to PDF
-- **OCR Text Extraction** — Recognizes text from documents — view, search inside text, copy to clipboard
-- **Processing History** — Grid view of past results with thumbnails, metadata and detail screen
+### Smart content detection
+- Google ML Kit finds faces and text in a single pass over the photo
+- The app decides by **area**, not by counts: a photo is a document only when it has at least 5 words and the text covers at least twice the area of the faces, so a screenshot of a post with small profile pictures is still read as a document
 
+### Face privacy editor
+- **Blur**, **Pixelate** or **B&W**, applied in the shape of each face (ML Kit face contour, with an oval fallback) and blended with soft edges instead of a hard box
+- Live preview: **tap a face** to include or exclude it, **hold** the photo to compare with the original
+- **Undo / Redo** each change, or **Undo all changes** at once
+- Location, camera and date details (EXIF/GPS) are **removed** from the saved image
+- **Share** the result directly from the app
 
-##  Architecture
+### Document scanner
+- Finds the page corners with OpenCV: edge detection first, then paper-versus-background contrast, then the text area, then the full photo as a last resort
+- **Drag the corners** to adjust, with a magnifier for precision
+- Perspective correction flattens the page to a straight rectangle
+- Looks: **Original**, **Magic Color** (evens out shadows and lighting), **Grayscale**, **B&W**
+- Saves as **PDF**, with the **OCR text** to read, search and copy
 
-### Clean Architecture Layers
+### Safe editing flow
+- Going back from an editor asks first: **Save**, **Retake photo**, **Choose another photo**, **Discard** or **Keep editing**
+- Unsaved copies are deleted, and files left over from an interrupted session are cleaned up at startup
+
+### History
+- Grid of past results with thumbnails, details screen, share and delete
+
+## Architecture
+
+### Clean Architecture layers
 ```
 lib/
+├── core/                 # App-wide bindings, logging
+├── domain/               # Pure Dart: no Flutter, no plugins
+│   ├── entities/         # Face regions, page corners (Quad), filters, effects
+│   ├── errors/           # Typed processing errors with user messages
+│   └── repositories/     # Repository interfaces
 ├── data/
-│   ├── datasources/     # ML Kit & Image Processing
-│   ├── models/          # Data Models
-│   └── repositories/    # Repository Implementations
-├── domain/
-│   ├── entities/        # Business Entities
-│   └── repositories/    # Repository Interfaces
+│   ├── datasources/      # ML Kit, Hive
+│   ├── faces/            # Face masks and effects (OpenCV), background jobs
+│   ├── scanner/          # Page detection, perspective warp, scan filters
+│   ├── opencv/           # Image read/write helpers (orientation, no EXIF)
+│   ├── storage/          # Cleanup of unused files
+│   ├── models/           # Storage models
+│   └── repositories/     # Repository implementations
 └── presentation/
-    ├── home/           # Home Screen
-    ├── capture/        # Image Capture
-    ├── processing/     # Processing Screen
-    ├── result/         # Result Display
-    └── history_detail/ # Detail View
+    ├── home/  capture/  processing/
+    ├── face_editor/      # Privacy editor with undo/redo
+    ├── document_editor/  # Corner editor and filter picker
+    ├── result/  history_detail/
+    └── common/           # Photo picker, leave sheet, sharing
 ```
 
-### Design Patterns
+### Key decisions
+- **GetX** for state, navigation and dependency injection. Services are registered once at startup; each screen's binding only creates its controller
+- **Heavy work off the UI thread**: every OpenCV job runs in a background isolate (`Isolate.run`) on plain Dart data, so the UI stays smooth
+- **One ML pass**: the photo is analysed once and the same results drive both the classification and the editors
+- **Pure domain layer**: geometry and classification rules are plain Dart, so they are tested without a device
+- **Previews are cached** by settings, so undo and switching back to an earlier effect are instant
+- **Hive** for fast local history storage
 
-- **Repository Pattern** - Separation of data sources
-- **Dependency Injection** - Using GetX bindings
-- **Reactive Programming** - GetX state management
-- **SOLID Principles** - Clean, maintainable code
+## Tests
 
-### Key Architectural Decisions
-- **State Management: GetX**
-- Reactive state updates
-- Dependency injection
-- Simple navigation
-- No setState needed
+58 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal), storage cleanup, and the editor screens (undo/redo, leaving without saving, retaking a photo).
 
-- **Local Storage: Hive**
-- Fast, lightweight NoSQL database
-- Type-safe data persistence
-- Perfect for metadata storage
-
-- **Image Processing: Google ML Kit + image package**
-- Face detection with bounding boxes
-- Text recognition (OCR)
-- Color-based edge detection
-- Custom processing algorithms
-
-### Implementation Choices
-
-- **Face Detection**  
-  Uses two sensitivity levels (strict + relaxed fallback) to improve detection on small/distant/angled faces.
-
-- **Document Cropping**  
-  Expands from detected text region using paper color matching (instead of full contour detection) for speed and simplicity.
-
-- **Cropping Safety**  
-  Uses small padding (~10 px) + bounded expansion to avoid cutting important content.
-
-
-
+```bash
+flutter test
+```
 
 ## Tech Stack
 
-| Category             |    Technology               |
-|----------------------|-----------------------------|
-| Framework            | Flutter 3.10.8              |
-| Language             | Dart 3.0+                   |
-| State Management     | GetX 4.7.3                  |
-| ML & Computer Vision | Google ML Kit               |
-| Image Processing     | Image Package 4.5.0         |
-| PDF Generation       | PDF 3.11.3                  |
-| Local Storage        | Hive 2.2.3                  |
-| File Handling        | Path Provider 2.1.2         |
-
-## Dependencies
-```yaml
-dependencies:
-  get: ^4.7.3                              # State management
-  google_mlkit_face_detection: ^0.13.2     # Face detection
-  google_mlkit_text_recognition: ^0.15.1   # OCR
-  image: ^4.5.0                            # Image processing
-  image_picker: ^1.2.1                     # Camera/Gallery
-  hive: ^2.2.3                             # Local storage
-  hive_flutter: ^1.1.0                     # Hive initialization
-  path_provider: ^2.1.2                    # File paths
-  pdf: ^3.11.3                             # PDF generation
-  open_file: ^3.5.11                       # Open PDF viewer
-  intl: ^0.20.2                            # Date formatting
-```
+| Category             | Technology                                   |
+|----------------------|----------------------------------------------|
+| Framework            | Flutter 3.41, Dart 3.11                      |
+| State management     | GetX 4.7                                     |
+| ML                   | Google ML Kit (face detection, text recognition) |
+| Image processing     | OpenCV (opencv_dart 2.2)                     |
+| PDF generation       | pdf 3.11                                     |
+| Local storage        | Hive 2.2                                     |
+| Sharing              | share_plus 13                                |
 
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK 3.10.8 or higher
-- Dart SDK 3.0 or higher
+- Flutter 3.41 or newer (Dart 3.10.8 or newer)
+- Android device or emulator (ML Kit runs on Android and iOS)
 
-### Installation Steps
-
+### Installation
 1. **Clone the repository**
-```bash
+   ```bash
    git clone https://github.com/abir739/imageflow_flutter.git
    cd imageflow_flutter
-```
-
+   ```
 2. **Install dependencies**
-```bash
+   ```bash
    flutter pub get
-```
-
+   ```
 3. **Run the app**
-```bash
+   ```bash
    flutter run
-```
+   ```
+
+> The first build compiles the OpenCV native libraries and can take a long time (up to half an hour). Later builds are fast.
 
 ## How to Use
 
-### 1️⃣ Capture Image
-- Tap the **+** button on home screen
-- Choose **Camera** to take a photo or **Gallery** to select existing image
-
-### 2️⃣ Automatic Processing
-- App automatically detects content type (Face or Document)
-- Watch real-time processing progress with status updates
-
-### 3️⃣ View Results
-**For Face Processing:**
-- Toggle between Before/After to see B&W face filter
-- Supports multiple faces in single image
-
-**For Document Scanning:**
-- View generated PDF
-- Read extracted OCR text
-- Search within text
-- Copy text to clipboard
-- Open PDF in external PDF viewer 
-
-### 4️⃣ Access History
-- Browse all processed images in grid view
-- Tap to view full details
-- Long press to delete items
+1. **Add a photo**: tap **+** on the home screen, then take a photo or pick one from the gallery
+2. **Automatic detection**: the app opens the right editor for faces or documents
+3. **Faces**: choose an effect, tap faces to include or exclude them, undo if needed, then **Save** or **Share**
+4. **Documents**: check the page corners, pick a look, then **Save** the PDF and read or copy the extracted text
+5. **History**: browse past results, open the details, share or delete

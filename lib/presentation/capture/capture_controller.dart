@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/logger.dart';
+import '../common/photo_picker.dart';
 import '../routes/app_routes.dart';
 
 // Responsibilities:
@@ -9,20 +10,17 @@ import '../routes/app_routes.dart';
 // - Trigger camera/gallery plugins
 // - Pass selected image to the processing flow
 class CaptureController extends GetxController {
-  final ImagePicker _picker = ImagePicker();
+  CaptureController(this._picker);
+
+  final PhotoPicker _picker;
 
   // Pick image from camera
   Future<void> pickFromCamera() async {
     try {
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-        maxWidth: 1920,
-        maxHeight: 1920,
-      );
+      final path = await _picker.pick(ImageSource.camera);
 
-      if (image != null) {
-        _navigateToProcessing(image.path);
+      if (path != null) {
+        _navigateToProcessing(path);
       } else {
         // si User cancelled camera
         Get.back();
@@ -35,15 +33,10 @@ class CaptureController extends GetxController {
   // Pick image from gallery
   Future<void> pickFromGallery() async {
     try {
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1920,
-        maxHeight: 1920,
-      );
+      final path = await _picker.pick(ImageSource.gallery);
 
-      if (image != null) {
-        _navigateToProcessing(image.path);
+      if (path != null) {
+        _navigateToProcessing(path);
       } else {
         // si User cancelled gallery picker
         Get.back();

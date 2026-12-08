@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/logger.dart';
 import '../../domain/entities/pixel_rect.dart';
@@ -9,6 +10,8 @@ import '../../domain/entities/processing_type.dart';
 import '../../domain/entities/quad.dart';
 import '../../domain/entities/scan_filter.dart';
 import '../../domain/repositories/image_processing_repository.dart';
+import '../common/leave_editor_sheet.dart';
+import '../common/photo_picker.dart';
 import '../routes/app_routes.dart';
 import 'document_editor_args.dart';
 
@@ -17,9 +20,10 @@ enum EditorStep { corners, filter }
 /// Lets the user adjust the detected page corners, pick a filter, and saves
 /// the scan as a PDF.
 class DocumentEditorController extends GetxController {
-  DocumentEditorController(this._repository);
+  DocumentEditorController(this._repository, this._picker);
 
   final ImageProcessingRepository _repository;
+  final PhotoPicker _picker;
 
   late final DocumentEditorArgs args;
   late final Rx<Quad> quad;
@@ -147,6 +151,34 @@ class DocumentEditorController extends GetxController {
       Get.snackbar('Save failed', 'Could not create the PDF. Try again.');
     } finally {
       busyMessage.value = null;
+    }
+  }
+
+  /// Back pressed on the corners step: nothing is saved yet, so ask what to
+  /// do with the photo.
+  Future<void> leave() async {
+    if (busyMessage.value != null) return;
+    final choice = await showLeaveEditorSheet(canSave: false);
+    switch (choice) {
+      case LeaveChoice.retake:
+        await replacePhoto(ImageSource.camera);
+      case LeaveChoice.choosePhoto:
+        await replacePhoto(ImageSource.gallery);
+      case LeaveChoice.discard:
+        Get.back();
+      case LeaveChoice.save || null:
+        break;
+    }
+  }
+
+  /// Starts over with a new photo; this one is dropped (see [onClose]).
+  Future<void> replacePhoto(ImageSource source) async {
+    if (busyMessage.value != null) return;
+    try {
+      await startOverWithNewPhoto(_picker, source);
+    } catch (e, st) {
+      logDebug('Picking a new photo failed', error: e, stackTrace: st);
+      Get.snackbar('Error', 'Could not open the camera or gallery.');
     }
   }
 

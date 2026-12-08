@@ -4,8 +4,10 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import '../../core/logger.dart';
+import '../../domain/entities/face_region.dart';
 import '../../domain/entities/image_analysis.dart';
 import '../../domain/entities/pixel_rect.dart';
+import '../../domain/entities/quad.dart';
 
 /// Runs ML Kit face detection and OCR, and converts the results to domain
 /// types. ML Kit stays behind this class.
@@ -45,13 +47,25 @@ class MlKitDataSource {
     ];
 
     final analysis = ImageAnalysis(
-      faces: faces.map((f) => _toPixelRect(f.boundingBox)).toList(),
+      faces: [
+        for (final f in faces)
+          FaceRegion(
+            bounds: _toPixelRect(f.boundingBox),
+            outline: [
+              for (final p in f.contours[FaceContourType.face]?.points ?? [])
+                PixelPoint(p.x.toDouble(), p.y.toDouble()),
+            ],
+          ),
+      ],
       textBoxes: textBoxes,
       text: recognized.text,
     );
+    final withOutline = analysis.faces
+        .where((f) => f.outline.length >= FaceRegion.minOutlinePoints)
+        .length;
     logDebug(
-      'Analysis: ${faces.length} face(s), ${textBoxes.length} word(s) '
-      '-> ${analysis.type.name}',
+      'Analysis: ${faces.length} face(s) ($withOutline with outline), '
+      '${textBoxes.length} word(s) -> ${analysis.type.name}',
     );
     return analysis;
   }

@@ -205,7 +205,7 @@ class _HistoryCard extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            isFace ? 'Face Processed' : 'Document Scan',
+            isFace ? 'Faces protected' : 'Document Scan',
             style: TextStyle(
               color: isFace ? const Color(0xFFEC4899) : const Color(0xFF8B5CF6),
               fontSize: 11,

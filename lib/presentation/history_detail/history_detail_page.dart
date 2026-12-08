@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
+import '../common/share_item.dart';
 import 'history_detail_controller.dart';
 
 class HistoryDetailPage extends GetView<HistoryDetailController> {
@@ -28,6 +29,15 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
         }),
         centerTitle: true,
         actions: [
+          Obx(() {
+            final item = controller.item.value;
+            if (item == null) return const SizedBox.shrink();
+            return IconButton(
+              tooltip: 'Share',
+              icon: const Icon(Icons.share_outlined, color: Colors.white),
+              onPressed: () => shareItem(item),
+            );
+          }),
           // delete button
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.white),

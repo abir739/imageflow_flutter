@@ -201,10 +201,3 @@ cv.Mat _evenLighting(cv.Mat page) {
   );
   return cv.divide(page, background, scale: 255);
 }
-
-/// Copy at most [maxWidth] wide, keeping the aspect ratio.
-cv.Mat thumbnailOf(cv.Mat image, {int maxWidth = 200}) {
-  if (image.cols <= maxWidth) return image;
-  final h = (image.rows * maxWidth / image.cols).round();
-  return cv.resize(image, (maxWidth, h), interpolation: cv.INTER_AREA);
-}

@@ -3,6 +3,8 @@ import '../capture/capture_binding.dart';
 import '../capture/capture_page.dart';
 import '../document_editor/document_editor_binding.dart';
 import '../document_editor/document_editor_page.dart';
+import '../face_editor/face_editor_binding.dart';
+import '../face_editor/face_editor_page.dart';
 import '../history_detail/history_detail_binding.dart';
 import '../history_detail/history_detail_page.dart';
 import '../home/home_binding.dart';
@@ -37,6 +39,12 @@ class AppPages {
       name: AppRoutes.documentEditor,
       page: DocumentEditorPage.new,
       binding: DocumentEditorBinding(),
+    ),
+
+    GetPage<FaceEditorPage>(
+      name: AppRoutes.faceEditor,
+      page: FaceEditorPage.new,
+      binding: FaceEditorBinding(),
     ),
 
     GetPage<ResultPage>(

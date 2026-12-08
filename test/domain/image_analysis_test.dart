@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
 import 'package:image_flow/domain/entities/pixel_rect.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
@@ -73,7 +74,10 @@ void main() {
 
   test('ImageAnalysis.type uses its faces and text boxes', () {
     const analysis = ImageAnalysis(
-      faces: [PixelRect(0, 0, 10, 10), PixelRect(20, 20, 30, 30)],
+      faces: [
+        FaceRegion(bounds: PixelRect(0, 0, 10, 10)),
+        FaceRegion(bounds: PixelRect(20, 20, 30, 30)),
+      ],
       textBoxes: [],
       text: '',
     );

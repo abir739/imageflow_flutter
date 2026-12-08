@@ -1,5 +1,5 @@
-import 'package:image_flow/domain/entities/processed_item.dart';
-import 'package:image_flow/domain/entities/processing_type.dart';
+import '../../domain/entities/processed_item.dart';
+import '../../domain/entities/processing_type.dart';
 
 // Data-specific model for Hive storage
 // Handles serialization/deserialization to/from Map

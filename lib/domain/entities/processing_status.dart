@@ -3,7 +3,6 @@
 enum ProcessingStatus {
   idle,
   analyzingImage,
-  applyingFaceFilter,
   detectingDocument,
   savingResult,
   completed,
@@ -18,8 +17,6 @@ extension ProcessingStatusExtension on ProcessingStatus {
         return 'Ready to process...';
       case ProcessingStatus.analyzingImage:
         return 'Detecting faces and text...';
-      case ProcessingStatus.applyingFaceFilter:
-        return 'Applying B&W filter to faces...';
       case ProcessingStatus.detectingDocument:
         return 'Finding the page edges...';
       case ProcessingStatus.savingResult:

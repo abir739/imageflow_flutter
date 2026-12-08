@@ -5,17 +5,19 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/logger.dart';
 import '../../domain/entities/document_detection.dart';
+import '../../domain/entities/face_effect.dart';
+import '../../domain/entities/face_region.dart';
 import '../../domain/entities/image_analysis.dart';
 import '../../domain/entities/pixel_rect.dart';
 import '../../domain/entities/processed_image.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/quad.dart';
+import '../../domain/entities/rendered_image.dart';
 import '../../domain/entities/scan_filter.dart';
-import '../../domain/errors/processing_exception.dart';
 import '../../domain/repositories/history_repository.dart';
 import '../../domain/repositories/image_processing_repository.dart';
 import '../datasources/ml_kit_data_source.dart';
-import '../image/image_jobs.dart';
+import '../faces/face_jobs.dart';
 import '../scanner/scanner_jobs.dart';
 import '../storage/storage_cleanup.dart';
 
@@ -39,19 +41,30 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
   }
 
   @override
-  Future<ProcessedImage> applyBwFilterToFaces(
+  Future<RenderedImage> renderFaces(
     String imagePath,
-    List<PixelRect> faces,
+    List<FaceRegion> faces,
+    FaceEffect effect,
     String id,
   ) async {
-    if (faces.isEmpty) throw const ProcessingException.noFaces();
     final job = (
-      inputPath: imagePath,
+      imagePath: imagePath,
       faces: faces,
+      effect: effect,
+      outputPath: await _tempPath('faces_${id}_${effect.name}'),
+    );
+    final (width, height) = await renderFacesInBackground(job);
+    return RenderedImage(path: job.outputPath, width: width, height: height);
+  }
+
+  @override
+  Future<ProcessedImage> exportImage(String renderPath, String id) async {
+    final job = (
+      renderPath: renderPath,
       outputPath: p.join(await _appDir('outputs'), 'face_$id.jpg'),
       thumbnailPath: p.join(await _appDir('thumbnails'), 'thumb_$id.jpg'),
     );
-    await faceFilterInBackground(job);
+    await exportImageInBackground(job);
     return ProcessedImage(
       outputPath: job.outputPath,
       thumbnailPath: job.thumbnailPath,
@@ -75,12 +88,7 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
     ScanFilter filter,
     String id,
   ) async {
-    // A new name per render, so Image.file never shows a cached old preview.
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final outputPath = p.join(
-      (await getTemporaryDirectory()).path,
-      'scan_${id}_${filter.name}_$stamp.jpg',
-    );
+    final outputPath = await _tempPath('scan_${id}_${filter.name}');
     await renderScanInBackground((
       imagePath: imagePath,
       quad: quad,
@@ -139,11 +147,18 @@ class ImageProcessingRepositoryImpl implements ImageProcessingRepository {
       olderThan: startedAt,
       // The temp folder is shared with plugins: only touch our own files.
       tempPrefixes: {
-        temp: ['scan_', 'enhanced_', 'cropped_', 'grayscale_'],
+        temp: ['scan_', 'faces_', 'enhanced_', 'cropped_', 'grayscale_'],
       },
     );
     if (deleted > 0) logDebug('Storage cleanup: deleted $deleted file(s)');
   }
+
+  /// Unique temporary JPEG path. A new name per render, so Image.file never
+  /// shows a cached older preview.
+  Future<String> _tempPath(String prefix) async => p.join(
+    (await getTemporaryDirectory()).path,
+    '${prefix}_${DateTime.now().microsecondsSinceEpoch}.jpg',
+  );
 
   static const _storageDirs = ['originals', 'outputs', 'thumbnails', 'pdfs'];
 

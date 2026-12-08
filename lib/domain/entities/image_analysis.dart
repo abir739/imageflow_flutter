@@ -1,3 +1,4 @@
+import 'face_region.dart';
 import 'pixel_rect.dart';
 import 'processing_type.dart';
 
@@ -10,8 +11,8 @@ class ImageAnalysis {
     required this.text,
   });
 
-  /// Bounding box of each detected face.
-  final List<PixelRect> faces;
+  /// Each detected face.
+  final List<FaceRegion> faces;
 
   /// Bounding box of each recognized word.
   final List<PixelRect> textBoxes;
@@ -19,8 +20,10 @@ class ImageAnalysis {
   /// Full recognized text.
   final String text;
 
-  ProcessingType get type =>
-      classifyContent(faces: faces, textBoxes: textBoxes);
+  ProcessingType get type => classifyContent(
+    faces: [for (final f in faces) f.bounds],
+    textBoxes: textBoxes,
+  );
 }
 
 /// Fewer recognized words than this never outweigh a face.

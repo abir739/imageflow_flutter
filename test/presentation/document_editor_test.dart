@@ -9,10 +9,14 @@ import 'package:image_flow/domain/entities/pixel_rect.dart';
 import 'package:image_flow/domain/entities/quad.dart';
 import 'package:image_flow/domain/entities/scan_filter.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
+import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_args.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_binding.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'fake_photo_picker.dart';
 
 /// Records renders and returns a real (tiny) image for every preview.
 class FakeRepository implements ImageProcessingRepository {
@@ -44,6 +48,7 @@ void main() {
   late Directory dir;
   late String imagePath;
   late FakeRepository repository;
+  late FakePhotoPicker picker;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('imageflow_editor');
@@ -53,6 +58,8 @@ void main() {
     ).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 60)));
     repository = FakeRepository(imagePath);
     Get.put<ImageProcessingRepository>(repository);
+    picker = FakePhotoPicker();
+    Get.put<PhotoPicker>(picker);
   });
 
   tearDown(() {
@@ -66,6 +73,10 @@ void main() {
         initialRoute: '/start',
         getPages: [
           GetPage(name: '/start', page: () => const SizedBox()),
+          GetPage(
+            name: AppRoutes.processing,
+            page: () => const Text('Processing'),
+          ),
           GetPage(
             name: AppRoutes.documentEditor,
             page: DocumentEditorPage.new,
@@ -134,5 +145,23 @@ void main() {
       find.text('Page edges not found. Drag the corners onto the page.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('back on the corners step offers a new photo, no save', (
+    tester,
+  ) async {
+    await openEditor(tester, DetectionSource.edges);
+
+    await tester.binding.handlePopRoute(); // system back
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    expect(find.text('Save'), findsNothing, reason: 'nothing rendered yet');
+
+    picker.next = '/new/page.jpg';
+    await tester.tap(find.text('Choose another photo'));
+    await tester.pumpAndSettle();
+    expect(picker.requests, [ImageSource.gallery]);
+    expect(Get.currentRoute, AppRoutes.processing);
+    expect(Get.arguments, {'imagePath': '/new/page.jpg'});
   });
 }
