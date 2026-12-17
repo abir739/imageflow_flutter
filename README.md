@@ -79,7 +79,7 @@ Full demo video (1:20): [media/demo.mp4](media/demo.mp4)
 ### Clean Architecture layers
 ```
 lib/
-├── core/                 # App-wide bindings, logging
+├── core/                 # Service registration (get_it), logging
 ├── domain/               # Pure Dart: no Flutter, no plugins
 │   ├── entities/         # Face regions, page corners (Quad), filters, effects
 │   ├── errors/           # Typed processing errors with user messages
@@ -93,16 +93,20 @@ lib/
 │   ├── models/           # Storage models
 │   └── repositories/     # Repository implementations
 └── presentation/
-    ├── home/             # Smart capture, tools, filtered history
-    ├── processing/       # Analysis, then the right editor
-    ├── face_editor/      # Privacy editor with undo/redo
-    ├── document_editor/  # Corners, looks and pages of a scan
-    ├── result/  history_detail/
+    ├── routes/           # go_router: every screen and its Cubit or Bloc
+    ├── home/             # Cubit: smart capture, tools, filtered history
+    ├── processing/       # Cubit: analysis, then the right editor
+    ├── face_editor/      # Bloc: privacy editor with undo/redo
+    ├── document_editor/  # Bloc: corners, looks and pages of a scan
+    ├── result/           # Cubit: before/after, PDF and its text
+    ├── history_detail/   # Cubit: one item, share and delete
     └── common/           # Photo picker and source sheet, leave sheet, sharing
 ```
 
 ### Key decisions
-- **GetX** for state, navigation and dependency injection. Services are registered once at startup; each screen's binding only creates its controller
+- **Bloc for the two editors, Cubit for the other screens**: undo/redo and multi-page editing are sequences of user actions, so events fit them; the other screens only need direct methods
+- **No UI in the state classes**: pages show messages and navigate from a listener, so every Cubit and Bloc is tested without a screen
+- **go_router** for navigation and **get_it** for services. Each route creates the Cubit or Bloc of its screen, which closes with it
 - **Heavy work off the UI thread**: every OpenCV job runs in a background isolate (`Isolate.run`) on plain Dart data, so the UI stays smooth
 - **One ML pass**: the photo is analysed once and the same results drive both the classification and the editors
 - **Pure domain layer**: geometry and classification rules are plain Dart, so they are tested without a device
@@ -111,18 +115,49 @@ lib/
 
 ## Tests
 
-73 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, and the screens (home filters and live history, tool modes, undo/redo, adding and reordering pages, leaving without saving, retaking a photo).
+157 automated tests cover the domain rules (classification, geometry, face shapes), the image processing (page detection, filters, face effects, EXIF removal, multi-page PDF), storage cleanup, every Cubit and Bloc (undo/redo, quick taps during a render, saving, file cleanup, leaving during work), the screens, and complete flows through the real routes.
 
 ```bash
 flutter test
 ```
+
+## Architecture migration: GetX to Bloc/Cubit
+
+The first version of this app used GetX for state, navigation and dependency injection. I migrated it to Bloc/Cubit, one screen per commit.
+
+**Why:** GetX controllers also opened dialogs and changed screens, so their logic was hard to test without running the UI.
+
+**What changed:** only presentation, navigation and dependency injection.
+
+| | Before | After |
+|---|---|---|
+| State | GetX controllers | Bloc (2 editors), Cubit (4 screens) |
+| Navigation | GetX routes | go_router |
+| Dependency injection | GetX bindings | get_it and `BlocProvider` |
+
+**What did not change:** the domain and data layers. Their code and their 49 tests are identical before and after.
+
+**Tests:** 73 before, 157 after.
+
+| Unchanged | Rewritten for the new code | New | Removed |
+|---|---|---|---|
+| 52 | 21 | 84 | 0 |
+
+**Trade-off:** about 15% more code in the presentation layer, mostly events and states.
+
+- Notes and trade-offs: [docs/migration/MIGRATION.md](docs/migration/MIGRATION.md)
+- Test comparison: [docs/migration/test-comparison.md](docs/migration/test-comparison.md)
+- GetX version: branch [`legacy/getx`](https://github.com/abir739/imageflow_flutter/tree/legacy/getx), tag [`getx-baseline`](https://github.com/abir739/imageflow_flutter/tree/getx-baseline)
 
 ## Tech Stack
 
 | Category             | Technology                                   |
 |----------------------|----------------------------------------------|
 | Framework            | Flutter 3.41, Dart 3.11                      |
-| State management     | GetX 4.7                                     |
+| State management     | Bloc and Cubit (flutter_bloc 9.1)            |
+| Navigation           | go_router 17.5                               |
+| Dependency injection | get_it 9.3                                   |
+| Testing              | flutter_test, bloc_test 10                   |
 | ML                   | Google ML Kit (face detection, text recognition) |
 | Image processing     | OpenCV (opencv_dart 2.2)                     |
 | PDF generation       | pdf 3.11                                     |
