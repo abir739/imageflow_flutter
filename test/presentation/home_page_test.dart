@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
-import 'package:image_flow/domain/repositories/history_repository.dart';
-import 'package:image_flow/presentation/common/photo_picker.dart';
-import 'package:image_flow/presentation/home/home_binding.dart';
+import 'package:image_flow/presentation/home/home_cubit.dart';
 import 'package:image_flow/presentation/home/home_page.dart';
 import 'package:image_flow/presentation/result/result_cubit.dart';
 import 'package:image_flow/presentation/result/result_page.dart';
@@ -35,14 +32,9 @@ void main() {
   setUp(() {
     history = FakeHistoryRepository();
     picker = FakePhotoPicker();
-    getIt.registerSingleton<HistoryRepository>(history);
-    getIt.registerSingleton<PhotoPicker>(picker);
   });
 
-  tearDown(() async {
-    Get.reset();
-    await getIt.reset();
-  });
+  tearDown(Get.reset);
 
   Future<void> openHome(WidgetTester tester) async {
     // A tall screen so the whole history fits.
@@ -55,8 +47,10 @@ void main() {
         getPages: [
           GetPage(
             name: AppRoutes.home,
-            page: HomePage.new,
-            binding: HomeBinding(),
+            page: () => BlocProvider(
+              create: (_) => HomeCubit(history, picker)..start(),
+              child: const HomePage(),
+            ),
           ),
           GetPage(
             name: AppRoutes.processing,

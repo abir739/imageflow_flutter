@@ -8,7 +8,8 @@ import '../face_editor/face_editor_binding.dart';
 import '../face_editor/face_editor_page.dart';
 import '../history_detail/history_detail_cubit.dart';
 import '../history_detail/history_detail_page.dart';
-import '../home/home_binding.dart';
+import '../common/photo_picker.dart';
+import '../home/home_cubit.dart';
 import '../home/home_page.dart';
 import '../processing/processing_binding.dart';
 import '../processing/processing_page.dart';
@@ -24,8 +25,12 @@ class AppPages {
   static final List<GetPage<dynamic>> pages = <GetPage<dynamic>>[
     GetPage<HomePage>(
       name: AppRoutes.home,
-      page: HomePage.new,
-      binding: HomeBinding(),
+      page: () => BlocProvider(
+        create: (_) =>
+            HomeCubit(getIt<HistoryRepository>(), getIt<PhotoPicker>())
+              ..start(),
+        child: const HomePage(),
+      ),
     ),
 
     GetPage<ProcessingPage>(

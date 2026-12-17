@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -9,7 +10,9 @@ import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../common/format_when.dart';
 import '../common/photo_source_sheet.dart';
-import 'home_controller.dart';
+import '../common/photo_picker.dart';
+import '../routes/app_routes.dart';
+import 'home_cubit.dart';
 
 const _background = Color(0xFF050816);
 const _surface = Color(0xFF1E1E2E);
@@ -29,36 +32,40 @@ IconData _iconOf(ProcessingType type) => type == ProcessingType.face
     : Icons.description_outlined;
 
 /// Smart capture, the two tools, and the history of results.
-class HomePage extends GetView<HomeController> {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: _background,
-        body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                sliver: SliverList.list(
-                  children: [
-                    _header(),
-                    const SizedBox(height: 20),
-                    _smartCapture(),
-                    const SizedBox(height: 28),
-                    _sectionTitle('Tools'),
-                    const SizedBox(height: 12),
-                    _tools(context),
-                    const SizedBox(height: 28),
-                  ],
+    return BlocListener<HomeCubit, HomeState>(
+      listenWhen: (previous, current) => previous.notice != current.notice,
+      listener: (context, state) => state.notice?.show(context),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: _background,
+          body: SafeArea(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      _header(),
+                      const SizedBox(height: 20),
+                      _smartCapture(context),
+                      const SizedBox(height: 28),
+                      _sectionTitle('Tools'),
+                      const SizedBox(height: 12),
+                      _tools(context),
+                      const SizedBox(height: 28),
+                    ],
+                  ),
                 ),
-              ),
-              _history(),
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-            ],
+                _history(),
+                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              ],
+            ),
           ),
         ),
       ),
@@ -109,7 +116,7 @@ class HomePage extends GetView<HomeController> {
     ],
   );
 
-  Widget _smartCapture() => Container(
+  Widget _smartCapture(BuildContext context) => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
       gradient: _brandGradient,
@@ -150,7 +157,7 @@ class HomePage extends GetView<HomeController> {
               child: _captureButton(
                 Icons.photo_camera,
                 'Camera',
-                () => controller.capture(ImageSource.camera),
+                () => _capture(context, ImageSource.camera),
                 primary: true,
               ),
             ),
@@ -159,7 +166,7 @@ class HomePage extends GetView<HomeController> {
               child: _captureButton(
                 Icons.photo_library,
                 'Gallery',
-                () => controller.capture(ImageSource.gallery),
+                () => _capture(context, ImageSource.gallery),
               ),
             ),
           ],
@@ -242,90 +249,146 @@ class HomePage extends GetView<HomeController> {
     String title,
   ) async {
     final source = await showPhotoSourceSheet(context, title: title);
-    if (source != null) await controller.capture(source, mode: mode);
+    if (source == null || !context.mounted) return;
+    await _capture(context, source, mode: mode);
   }
 
-  Widget _history() => Obx(() {
-    // Read everything here: the grid builds its cards lazily, after Obx has
-    // stopped tracking what it depends on.
-    final all = controller.items.toList();
-    final visible = controller.visibleItems;
-    final filter = controller.filter.value;
+  /// Picks a photo and processes it. [mode] opens that tool directly;
+  /// without it the analysis decides.
+  Future<void> _capture(
+    BuildContext context,
+    ImageSource source, {
+    ProcessingType? mode,
+  }) async {
+    final path = await context.read<HomeCubit>().pickPhoto(source);
+    if (path == null) return;
+    Get.toNamed(
+      AppRoutes.processing,
+      arguments: processingArgs(path, mode: mode),
+    );
+  }
 
-    if (all.isEmpty) {
-      return SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList.list(
-          children: [
-            _sectionTitle('Recent'),
-            const SizedBox(height: 12),
-            _emptyState(),
-          ],
+  void _openItem(String id) =>
+      Get.toNamed(AppRoutes.historyDetail, arguments: {'itemId': id});
+
+  Future<void> _confirmDelete(BuildContext context, ProcessedItem item) async {
+    final cubit = context.read<HomeCubit>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _surface,
+        title: const Text(
+          'Delete this item?',
+          style: TextStyle(color: Colors.white),
         ),
-      );
-    }
-
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      sliver: SliverMainAxisGroup(
-        slivers: [
-          SliverList.list(
-            children: [
-              _sectionTitle(
-                'Recent',
-                trailing: all.length == 1 ? '1 item' : '${all.length} items',
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _filterChip('All', null, all.length, filter),
-                  _filterChip(
-                    'Documents',
-                    ProcessingType.document,
-                    controller.countOf(ProcessingType.document),
-                    filter,
-                  ),
-                  _filterChip(
-                    'Faces',
-                    ProcessingType.face,
-                    controller.countOf(ProcessingType.face),
-                    filter,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (visible.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Nothing here yet.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white38),
-                  ),
-                ),
-            ],
+        content: Text(
+          '"${item.title ?? 'Untitled'}" and its files will be removed '
+          'from your phone.',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
           ),
-          SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 0.8,
-            ),
-            itemCount: visible.length,
-            itemBuilder: (_, i) => _HistoryCard(
-              item: visible[i],
-              onTap: () => controller.openItem(visible[i].id),
-              onLongPress: () => controller.confirmDelete(visible[i]),
-            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
-  });
+    if (confirmed ?? false) await cubit.deleteItem(item.id);
+  }
+
+  Widget _history() => BlocBuilder<HomeCubit, HomeState>(
+    // A new message does not change the list.
+    buildWhen: (previous, current) =>
+        previous.items != current.items || previous.filter != current.filter,
+    builder: (context, state) {
+      final all = state.items;
+      final visible = state.visibleItems;
+      final filter = state.filter;
+
+      if (all.isEmpty) {
+        return SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList.list(
+            children: [
+              _sectionTitle('Recent'),
+              const SizedBox(height: 12),
+              _emptyState(),
+            ],
+          ),
+        );
+      }
+
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverList.list(
+              children: [
+                _sectionTitle(
+                  'Recent',
+                  trailing: all.length == 1 ? '1 item' : '${all.length} items',
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    _filterChip(context, 'All', null, all.length, filter),
+                    _filterChip(
+                      context,
+                      'Documents',
+                      ProcessingType.document,
+                      state.countOf(ProcessingType.document),
+                      filter,
+                    ),
+                    _filterChip(
+                      context,
+                      'Faces',
+                      ProcessingType.face,
+                      state.countOf(ProcessingType.face),
+                      filter,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (visible.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'Nothing here yet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white38),
+                    ),
+                  ),
+              ],
+            ),
+            SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 0.8,
+              ),
+              itemCount: visible.length,
+              itemBuilder: (_, i) => _HistoryCard(
+                item: visible[i],
+                onTap: () => _openItem(visible[i].id),
+                onLongPress: () => _confirmDelete(context, visible[i]),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 
   Widget _filterChip(
+    BuildContext context,
     String label,
     ProcessingType? type,
     int count,
@@ -335,7 +398,7 @@ class HomePage extends GetView<HomeController> {
     return ChoiceChip(
       label: Text('$label  $count'),
       selected: selected,
-      onSelected: (_) => controller.setFilter(type),
+      onSelected: (_) => context.read<HomeCubit>().setFilter(type),
       selectedColor: type == null ? Colors.white : _colorOf(type),
       backgroundColor: _surface,
       labelStyle: TextStyle(
