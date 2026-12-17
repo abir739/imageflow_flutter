@@ -2,7 +2,13 @@
 
 Manual checks on a real phone after the migration. Install over the old version, so the existing history is tested too.
 
-Device: ____________  Android version: ______  Date: ____________
+## Result
+
+17 December 2026, Samsung SM-A566B, Android 17, release build: the main flows (scan to PDF, faces, leaving an editor, history, errors) were tested by hand and all worked.
+
+Not tested: keeping the history when updating from the GetX version, because this was a fresh install.
+
+The list below is kept blank for the next test.
 
 ## Start
 
