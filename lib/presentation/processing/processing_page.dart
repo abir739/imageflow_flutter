@@ -1,18 +1,33 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import '../../domain/entities/processing_status.dart';
-import 'processing_controller.dart';
+import '../routes/app_routes.dart';
+import 'processing_cubit.dart';
 
-class ProcessingPage extends GetView<ProcessingController> {
+class ProcessingPage extends StatelessWidget {
   const ProcessingPage({super.key});
+
+  /// Opens the editor once processing is done, or shows what went wrong.
+  void _onChange(BuildContext context, ProcessingState state) {
+    if (state.faceEditor case final args?) {
+      Get.offNamed(AppRoutes.faceEditor, arguments: args);
+    } else if (state.documentEditor case final args?) {
+      Get.offNamed(AppRoutes.documentEditor, arguments: args);
+    } else {
+      state.notice?.show(context, backgroundColor: const Color(0xFFEC4899));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Back navigation is blocked while processing, allowed once it failed.
-    return Obx(
-      () => PopScope(
-        canPop: controller.status.value == ProcessingStatus.error,
+    return BlocConsumer<ProcessingCubit, ProcessingState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: _onChange,
+      // Back navigation is blocked while processing, allowed once it failed.
+      builder: (context, state) => PopScope(
+        canPop: state.status == ProcessingStatus.error,
         child: Scaffold(
           backgroundColor: const Color(0xFF050816),
           appBar: AppBar(
@@ -26,15 +41,9 @@ class ProcessingPage extends GetView<ProcessingController> {
             automaticallyImplyLeading: false,
           ),
           body: SafeArea(
-            child: Obx(() {
-              // Show error state
-              if (controller.status.value == ProcessingStatus.error) {
-                return _buildErrorState();
-              }
-
-              // Show processing state
-              return _buildProcessingState();
-            }),
+            child: state.status == ProcessingStatus.error
+                ? _buildErrorState(context, state.errorMessage)
+                : _buildProcessingState(state),
           ),
         ),
       ),
@@ -42,13 +51,13 @@ class ProcessingPage extends GetView<ProcessingController> {
   }
 
   // Processing state with progress indicator
-  Widget _buildProcessingState() {
+  Widget _buildProcessingState(ProcessingState state) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // Image preview
-          if (controller.imagePath.value.isNotEmpty)
+          if (state.imagePath.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(32.0),
               child: ClipRRect(
@@ -62,7 +71,7 @@ class ProcessingPage extends GetView<ProcessingController> {
                     ),
                   ),
                   child: Image.file(
-                    File(controller.imagePath.value),
+                    File(state.imagePath),
                     width: 200,
                     height: 200,
                     fit: BoxFit.cover,
@@ -98,14 +107,12 @@ class ProcessingPage extends GetView<ProcessingController> {
           const SizedBox(height: 24),
 
           // Status text
-          Obx(
-            () => Text(
-              controller.status.value.description,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-              ),
+          Text(
+            state.status.description,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
             ),
           ),
 
@@ -123,7 +130,7 @@ class ProcessingPage extends GetView<ProcessingController> {
   }
 
   // error state
-  Widget _buildErrorState() {
+  Widget _buildErrorState(BuildContext context, String errorMessage) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -158,7 +165,7 @@ class ProcessingPage extends GetView<ProcessingController> {
                 ),
               ),
               child: Text(
-                controller.errorMessage.value,
+                errorMessage,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 14,
@@ -173,9 +180,7 @@ class ProcessingPage extends GetView<ProcessingController> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  controller.goBack();
-                },
+                onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFEC4899),
                   padding: const EdgeInsets.symmetric(vertical: 16),

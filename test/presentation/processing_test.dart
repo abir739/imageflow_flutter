@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/document_detection.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
@@ -10,10 +10,8 @@ import 'package:image_flow/domain/entities/processing_status.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/entities/quad.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
-import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_args.dart';
-import 'package:image_flow/presentation/processing/processing_binding.dart';
-import 'package:image_flow/presentation/processing/processing_controller.dart';
+import 'package:image_flow/presentation/processing/processing_cubit.dart';
 import 'package:image_flow/presentation/processing/processing_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 
@@ -56,19 +54,13 @@ class FakeRepository implements ImageProcessingRepository {
 }
 
 void main() {
-  tearDown(() async {
-    Get.reset();
-    await getIt.reset();
-  });
+  tearDown(Get.reset);
 
   Future<void> process(
     WidgetTester tester,
     ImageAnalysis analysis, {
     ProcessingType? mode,
   }) async {
-    getIt.registerSingleton<ImageProcessingRepository>(
-      FakeRepository(analysis),
-    );
     await tester.pumpWidget(
       GetMaterialApp(
         initialRoute: '/start',
@@ -76,8 +68,12 @@ void main() {
           GetPage(name: '/start', page: () => const SizedBox()),
           GetPage(
             name: AppRoutes.processing,
-            page: ProcessingPage.new,
-            binding: ProcessingBinding(),
+            page: () => BlocProvider(
+              create: (_) =>
+                  ProcessingCubit(FakeRepository(analysis))
+                    ..process('/picked/photo.jpg', mode: mode),
+              child: const ProcessingPage(),
+            ),
           ),
           GetPage(
             name: AppRoutes.faceEditor,
@@ -90,10 +86,7 @@ void main() {
         ],
       ),
     );
-    Get.toNamed(
-      AppRoutes.processing,
-      arguments: processingArgs('/picked/photo.jpg', mode: mode),
-    );
+    Get.toNamed(AppRoutes.processing);
     await tester.pumpAndSettle();
   }
 
@@ -113,9 +106,14 @@ void main() {
 
   testWidgets('the face tool explains when there is no face', (tester) async {
     await process(tester, page, mode: ProcessingType.face);
-    final controller = Get.find<ProcessingController>();
-    expect(controller.status.value, ProcessingStatus.error);
-    expect(controller.errorMessage.value, startsWith('No faces found'));
+    final state = tester
+        .element(find.byType(Scaffold))
+        .read<ProcessingCubit>()
+        .state;
+    expect(state.status, ProcessingStatus.error);
+    expect(state.errorMessage, startsWith('No faces found'));
+    expect(find.text('Processing Failed'), findsWidgets);
+    expect(find.text(state.errorMessage), findsWidgets);
     expect(Get.currentRoute, AppRoutes.processing);
     await tester.pump(const Duration(seconds: 5)); // let the snackbar go
     await tester.pumpAndSettle();

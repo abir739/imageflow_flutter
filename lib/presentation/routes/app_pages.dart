@@ -1,7 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import '../../core/service_locator.dart';
+import '../../domain/entities/processing_type.dart';
 import '../../domain/repositories/history_repository.dart';
+import '../../domain/repositories/image_processing_repository.dart';
 import '../document_editor/document_editor_binding.dart';
 import '../document_editor/document_editor_page.dart';
 import '../face_editor/face_editor_binding.dart';
@@ -11,7 +13,7 @@ import '../history_detail/history_detail_page.dart';
 import '../common/photo_picker.dart';
 import '../home/home_cubit.dart';
 import '../home/home_page.dart';
-import '../processing/processing_binding.dart';
+import '../processing/processing_cubit.dart';
 import '../processing/processing_page.dart';
 import '../result/result_cubit.dart';
 import '../result/result_page.dart';
@@ -35,8 +37,17 @@ class AppPages {
 
     GetPage<ProcessingPage>(
       name: AppRoutes.processing,
-      page: ProcessingPage.new,
-      binding: ProcessingBinding(),
+      page: () {
+        final args = Get.arguments as Map<String, dynamic>?;
+        return BlocProvider(
+          create: (_) => ProcessingCubit(getIt<ImageProcessingRepository>())
+            ..process(
+              args?['imagePath'] as String?,
+              mode: args?['mode'] as ProcessingType?,
+            ),
+          child: const ProcessingPage(),
+        );
+      },
     ),
 
     GetPage<DocumentEditorPage>(
