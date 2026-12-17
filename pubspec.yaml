@@ -34,7 +34,6 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   # State management & navigation
-  get: ^4.7.3
 
   # Local storage for metadata
   hive: ^2.2.3
