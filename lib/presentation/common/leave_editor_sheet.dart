@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 /// What the user chose when leaving an editor before saving.
 enum LeaveChoice { save, retake, choosePhoto, discard }
@@ -9,11 +8,13 @@ const _accent = Color(0xFFEC4899);
 
 /// Asks what to do with an unsaved edit. Null means "keep editing".
 /// [canSave] hides the save option when there is nothing to save yet.
-Future<LeaveChoice?> showLeaveEditorSheet({
+Future<LeaveChoice?> showLeaveEditorSheet(
+  BuildContext context, {
   required bool canSave,
   String message = "This photo hasn't been saved yet.",
 }) {
   Widget option(
+    BuildContext context,
     LeaveChoice choice,
     IconData icon,
     String label, {
@@ -21,11 +22,12 @@ Future<LeaveChoice?> showLeaveEditorSheet({
   }) => ListTile(
     leading: Icon(icon, color: color),
     title: Text(label, style: TextStyle(color: color)),
-    onTap: () => Get.back(result: choice),
+    onTap: () => Navigator.pop(context, choice),
   );
 
-  return Get.bottomSheet<LeaveChoice>(
-    SafeArea(
+  return showModalBottomSheet<LeaveChoice>(
+    context: context,
+    builder: (context) => SafeArea(
       // Scrolls on short screens (landscape, large text).
       child: SingleChildScrollView(
         child: Padding(
@@ -54,22 +56,26 @@ Future<LeaveChoice?> showLeaveEditorSheet({
               ),
               if (canSave)
                 option(
+                  context,
                   LeaveChoice.save,
                   Icons.check_circle_outline,
                   'Save',
                   color: _accent,
                 ),
               option(
+                context,
                 LeaveChoice.retake,
                 Icons.photo_camera_outlined,
                 'Retake photo',
               ),
               option(
+                context,
                 LeaveChoice.choosePhoto,
                 Icons.photo_library_outlined,
                 'Choose another photo',
               ),
               option(
+                context,
                 LeaveChoice.discard,
                 Icons.delete_outline,
                 'Discard',
@@ -81,7 +87,7 @@ Future<LeaveChoice?> showLeaveEditorSheet({
                   'Keep editing',
                   style: TextStyle(color: Colors.white70),
                 ),
-                onTap: () => Get.back(),
+                onTap: () => Navigator.pop(context),
               ),
             ],
           ),

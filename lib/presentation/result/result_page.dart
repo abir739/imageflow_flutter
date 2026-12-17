@@ -40,7 +40,7 @@ class ResultPage extends GetView<ResultController> {
             return IconButton(
               tooltip: 'Share',
               icon: const Icon(Icons.share_outlined, color: Colors.white),
-              onPressed: () => shareItem(item),
+              onPressed: () => shareItem(context, item),
             );
           }),
         ],

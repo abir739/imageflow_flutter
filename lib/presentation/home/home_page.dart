@@ -51,7 +51,7 @@ class HomePage extends GetView<HomeController> {
                     const SizedBox(height: 28),
                     _sectionTitle('Tools'),
                     const SizedBox(height: 12),
-                    _tools(),
+                    _tools(context),
                     const SizedBox(height: 28),
                   ],
                 ),
@@ -207,7 +207,7 @@ class HomePage extends GetView<HomeController> {
     ],
   );
 
-  Widget _tools() => IntrinsicHeight(
+  Widget _tools(BuildContext context) => IntrinsicHeight(
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -217,7 +217,8 @@ class HomePage extends GetView<HomeController> {
             color: _violet,
             title: 'Scan document',
             subtitle: 'Multi-page PDF with searchable text',
-            onTap: () => _startTool(ProcessingType.document, 'Scan document'),
+            onTap: () =>
+                _startTool(context, ProcessingType.document, 'Scan document'),
           ),
         ),
         const SizedBox(width: 12),
@@ -227,15 +228,20 @@ class HomePage extends GetView<HomeController> {
             color: _pink,
             title: 'Protect faces',
             subtitle: 'Blur, pixelate or B&W, location removed',
-            onTap: () => _startTool(ProcessingType.face, 'Protect faces'),
+            onTap: () =>
+                _startTool(context, ProcessingType.face, 'Protect faces'),
           ),
         ),
       ],
     ),
   );
 
-  Future<void> _startTool(ProcessingType mode, String title) async {
-    final source = await showPhotoSourceSheet(title: title);
+  Future<void> _startTool(
+    BuildContext context,
+    ProcessingType mode,
+    String title,
+  ) async {
+    final source = await showPhotoSourceSheet(context, title: title);
     if (source != null) await controller.capture(source, mode: mode);
   }
 

@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 const _surface = Color(0xFF1E1E2E);
 
 /// Asks for the camera or the gallery. Null means the user closed the sheet.
-Future<ImageSource?> showPhotoSourceSheet({String? title}) {
-  Widget option(ImageSource source, IconData icon, String label) => ListTile(
+Future<ImageSource?> showPhotoSourceSheet(
+  BuildContext context, {
+  String? title,
+}) {
+  Widget option(
+    BuildContext context,
+    ImageSource source,
+    IconData icon,
+    String label,
+  ) => ListTile(
     leading: Icon(icon, color: Colors.white),
     title: Text(label, style: const TextStyle(color: Colors.white)),
-    onTap: () => Get.back(result: source),
+    onTap: () => Navigator.pop(context, source),
   );
 
-  return Get.bottomSheet<ImageSource>(
-    SafeArea(
+  return showModalBottomSheet<ImageSource>(
+    context: context,
+    builder: (context) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
@@ -33,11 +41,13 @@ Future<ImageSource?> showPhotoSourceSheet({String? title}) {
                 ),
               ),
             option(
+              context,
               ImageSource.camera,
               Icons.photo_camera_outlined,
               'Take a photo',
             ),
             option(
+              context,
               ImageSource.gallery,
               Icons.photo_library_outlined,
               'Choose from gallery',

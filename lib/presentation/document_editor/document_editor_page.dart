@@ -62,7 +62,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
                         child: onCorners ? _cornersView() : _previewView(),
                       ),
                     ),
-                    onCorners ? _cornersControls() : _filterControls(),
+                    onCorners ? _cornersControls() : _filterControls(context),
                   ],
                 ),
                 if (controller.busyMessage.value != null)
@@ -140,11 +140,11 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     ),
   );
 
-  Widget _filterControls() => Padding(
+  Widget _filterControls(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     child: Column(
       children: [
-        _pageStrip(),
+        _pageStrip(context),
         const SizedBox(height: 12),
         SizedBox(
           height: 44,
@@ -197,7 +197,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
   );
 
   /// Thumbnails of the pages: tap to edit one, hold and drag to reorder.
-  Widget _pageStrip() => Obx(() {
+  Widget _pageStrip(BuildContext context) => Obx(() {
     // Read here: the list builds its children after Obx stops tracking.
     final pages = controller.pages.toList();
     final current = controller.current.value;
@@ -208,10 +208,11 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
         scrollDirection: Axis.horizontal,
         onReorder: (from, to) =>
             controller.movePage(from, to > from ? to - 1 : to),
-        footer: canAdd ? _addPageTile() : null,
+        footer: canAdd ? _addPageTile(context) : null,
         children: [
           for (var i = 0; i < pages.length; i++)
             _pageThumb(
+              context,
               pages[i],
               i,
               selected: i == current,
@@ -223,6 +224,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
   });
 
   Widget _pageThumb(
+    BuildContext context,
     ScanPage page,
     int index, {
     required bool selected,
@@ -276,7 +278,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
               child: _roundIcon(
                 Icons.close,
                 'Remove page',
-                () => _confirmRemove(index),
+                () => _confirmRemove(context, index),
               ),
             ),
         ],
@@ -301,10 +303,10 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
         ),
       );
 
-  Widget _addPageTile() => Tooltip(
+  Widget _addPageTile(BuildContext context) => Tooltip(
     message: 'Add page',
     child: InkWell(
-      onTap: _chooseSource,
+      onTap: () => _chooseSource(context),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         width: _thumbWidth,
@@ -328,9 +330,10 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     ),
   );
 
-  Future<void> _confirmRemove(int index) async {
-    final remove = await Get.dialog<bool>(
-      AlertDialog(
+  Future<void> _confirmRemove(BuildContext context, int index) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
         backgroundColor: _surface,
         title: Text(
           'Remove page ${index + 1}?',
@@ -338,11 +341,11 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(result: false),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.pop(context, true),
             child: const Text(
               'Remove',
               style: TextStyle(color: Colors.redAccent),
@@ -354,8 +357,8 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     if (remove ?? false) await controller.removePage(index);
   }
 
-  Future<void> _chooseSource() async {
-    final source = await showPhotoSourceSheet(title: 'Add a page');
+  Future<void> _chooseSource(BuildContext context) async {
+    final source = await showPhotoSourceSheet(context, title: 'Add a page');
     if (source != null) await controller.addPage(source);
   }
 

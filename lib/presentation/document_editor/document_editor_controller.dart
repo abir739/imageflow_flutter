@@ -290,6 +290,7 @@ class DocumentEditorController extends GetxController {
     if (_busy) return;
     final n = pages.length;
     final choice = await showLeaveEditorSheet(
+      Get.context!,
       canSave: canSave,
       message: n == 1
           ? "This scan hasn't been saved yet."

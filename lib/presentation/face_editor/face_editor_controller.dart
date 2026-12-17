@@ -222,6 +222,7 @@ class FaceEditorController extends GetxController {
   Future<void> leave() async {
     if (saving.value) return;
     final choice = await showLeaveEditorSheet(
+      Get.context!,
       canSave: canSave && !rendering.value,
     );
     switch (choice) {

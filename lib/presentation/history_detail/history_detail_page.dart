@@ -35,7 +35,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             return IconButton(
               tooltip: 'Share',
               icon: const Icon(Icons.share_outlined, color: Colors.white),
-              onPressed: () => shareItem(item),
+              onPressed: () => shareItem(context, item),
             );
           }),
           // delete button

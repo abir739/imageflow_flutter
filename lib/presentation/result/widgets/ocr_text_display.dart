@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../common/show_message.dart';
+
 // controller for OCR text widget
 class OcrTextController extends GetxController {
   final searchController = TextEditingController();
@@ -28,15 +30,13 @@ class OcrTextDisplay extends StatelessWidget {
 
   const OcrTextDisplay({super.key, required this.extractedText});
 
-  void _copyToClipboard() {
+  void _copyToClipboard(BuildContext context) {
     Clipboard.setData(ClipboardData(text: extractedText));
-    Get.snackbar(
+    showMessage(
+      context,
       'Copied',
       'Text copied to clipboard',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
       backgroundColor: const Color(0xFFEC4899),
-      colorText: Colors.white,
     );
   }
 
@@ -137,7 +137,7 @@ class OcrTextDisplay extends StatelessWidget {
                 ),
                 const Spacer(),
                 IconButton(
-                  onPressed: _copyToClipboard,
+                  onPressed: () => _copyToClipboard(context),
                   icon: const Icon(Icons.copy),
                   color: const Color(0xFFEC4899),
                   tooltip: 'Copy to clipboard',
