@@ -1,14 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
-import 'package:image_flow/domain/repositories/history_repository.dart';
-import 'package:image_flow/presentation/history_detail/history_detail_binding.dart';
+import 'package:image_flow/presentation/history_detail/history_detail_cubit.dart';
 import 'package:image_flow/presentation/history_detail/history_detail_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 
@@ -32,9 +31,8 @@ void main() {
     ).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 60)));
   });
 
-  tearDown(() async {
+  tearDown(() {
     Get.reset();
-    await getIt.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -61,21 +59,25 @@ void main() {
     WidgetTester tester,
     FakeHistoryRepository history,
   ) async {
-    getIt.registerSingleton<HistoryRepository>(history);
     await tester.pumpWidget(
       GetMaterialApp(
         initialRoute: '/start',
         getPages: [
-          GetPage(name: '/start', page: () => const Text('Start')),
+          GetPage(
+            name: '/start',
+            page: () => const Scaffold(body: Text('Start')),
+          ),
           GetPage(
             name: AppRoutes.historyDetail,
-            page: HistoryDetailPage.new,
-            binding: HistoryDetailBinding(),
+            page: () => BlocProvider(
+              create: (_) => HistoryDetailCubit(history)..load('a'),
+              child: const HistoryDetailPage(),
+            ),
           ),
         ],
       ),
     );
-    Get.toNamed(AppRoutes.historyDetail, arguments: {'itemId': 'a'});
+    Get.toNamed(AppRoutes.historyDetail);
     await tester.pumpAndSettle();
   }
 

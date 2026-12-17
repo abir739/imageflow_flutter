@@ -1,9 +1,12 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
+import '../../core/service_locator.dart';
+import '../../domain/repositories/history_repository.dart';
 import '../document_editor/document_editor_binding.dart';
 import '../document_editor/document_editor_page.dart';
 import '../face_editor/face_editor_binding.dart';
 import '../face_editor/face_editor_page.dart';
-import '../history_detail/history_detail_binding.dart';
+import '../history_detail/history_detail_cubit.dart';
 import '../history_detail/history_detail_page.dart';
 import '../home/home_binding.dart';
 import '../home/home_page.dart';
@@ -12,6 +15,10 @@ import '../processing/processing_page.dart';
 import '../result/result_binding.dart';
 import '../result/result_page.dart';
 import 'app_routes.dart';
+
+/// History item id from the route arguments, or null if missing.
+String? _itemId() =>
+    (Get.arguments as Map<String, dynamic>?)?['itemId'] as String?;
 
 class AppPages {
   static final List<GetPage<dynamic>> pages = <GetPage<dynamic>>[
@@ -47,8 +54,14 @@ class AppPages {
 
     GetPage<HistoryDetailPage>(
       name: AppRoutes.historyDetail,
-      page: HistoryDetailPage.new,
-      binding: HistoryDetailBinding(),
+      page: () {
+        final itemId = _itemId();
+        return BlocProvider(
+          create: (_) =>
+              HistoryDetailCubit(getIt<HistoryRepository>())..load(itemId),
+          child: const HistoryDetailPage(),
+        );
+      },
     ),
   ];
 }

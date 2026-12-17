@@ -1,86 +1,118 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../common/share_item.dart';
-import 'history_detail_controller.dart';
+import 'history_detail_cubit.dart';
 
-class HistoryDetailPage extends GetView<HistoryDetailController> {
+class HistoryDetailPage extends StatelessWidget {
   const HistoryDetailPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF050816),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF050816),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Get.back(),
+    return BlocConsumer<HistoryDetailCubit, HistoryDetailState>(
+      listenWhen: (previous, current) => previous.notice != current.notice,
+      listener: (context, state) {
+        if (state.isDeleted) Navigator.pop(context);
+        state.notice?.show(context);
+      },
+      builder: (context, state) {
+        final item = state.item;
+        return Scaffold(
+          backgroundColor: const Color(0xFF050816),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF050816),
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              item?.title ?? 'Details',
+              style: const TextStyle(color: Colors.white),
+            ),
+            centerTitle: true,
+            actions: [
+              if (item != null)
+                IconButton(
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.share_outlined, color: Colors.white),
+                  onPressed: () => shareItem(context, item),
+                ),
+              // delete button
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.white),
+                onPressed: () => _confirmDelete(context),
+              ),
+            ],
+          ),
+          body: _body(context, state),
+        );
+      },
+    );
+  }
+
+  Widget _body(BuildContext context, HistoryDetailState state) {
+    if (state.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFEC4899)),
+      );
+    }
+
+    final item = state.item;
+    if (item == null) return _buildErrorState(context, state.errorMessage);
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // content image or pdf
+          _buildMainContent(item),
+
+          const SizedBox(height: 24),
+
+          // metadata section
+          _buildMetadataSection(item),
+
+          const SizedBox(height: 24),
+
+          // actions section
+          if (item.type == ProcessingType.document)
+            _buildActionsSection(context),
+
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final cubit = context.read<HistoryDetailCubit>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2E),
+        title: const Text('Delete Item', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'Are you sure you want to delete this item?',
+          style: TextStyle(color: Colors.white70),
         ),
-        title: Obx(() {
-          final item = controller.item.value;
-          return Text(
-            item?.title ?? 'Details',
-            style: const TextStyle(color: Colors.white),
-          );
-        }),
-        centerTitle: true,
         actions: [
-          Obx(() {
-            final item = controller.item.value;
-            if (item == null) return const SizedBox.shrink();
-            return IconButton(
-              tooltip: 'Share',
-              icon: const Icon(Icons.share_outlined, color: Colors.white),
-              onPressed: () => shareItem(context, item),
-            );
-          }),
-          // delete button
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.white),
-            onPressed: controller.showDeleteConfirmation,
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
           ),
         ],
       ),
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFFEC4899)),
-          );
-        }
-
-        if (controller.item.value == null) {
-          return _buildErrorState();
-        }
-
-        final item = controller.item.value!;
-
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // content image or pdf
-              _buildMainContent(item),
-
-              const SizedBox(height: 24),
-
-              // metadata section
-              _buildMetadataSection(item),
-
-              const SizedBox(height: 24),
-
-              // actions section
-              if (item.type == ProcessingType.document) _buildActionsSection(),
-
-              const SizedBox(height: 24),
-            ],
-          ),
-        );
-      }),
     );
+    if (confirmed ?? false) await cubit.deleteItem();
   }
 
   //content : image or pdf icon
@@ -162,7 +194,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             _MetadataRow(
               icon: Icons.calendar_today_outlined,
               label: 'Date',
-              value: controller.formattedDate,
+              value: DateFormat('MMM d, y • h:mm a').format(item.createdAt),
             ),
 
             const SizedBox(height: 12),
@@ -171,7 +203,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             _MetadataRow(
               icon: Icons.storage_outlined,
               label: 'Size',
-              value: controller.formattedFileSize,
+              value: _fileSize(item.fileSizeBytes),
             ),
           ],
         ),
@@ -179,12 +211,21 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
     );
   }
 
+  String _fileSize(int? bytes) {
+    if (bytes == null) return 'Unknown';
+    if (bytes < 1024) return '$bytes B';
+    final kb = bytes / 1024;
+    return kb < 1024
+        ? '${kb.toStringAsFixed(1)} KB'
+        : '${(kb / 1024).toStringAsFixed(1)} MB';
+  }
+
   // actions for documents
-  Widget _buildActionsSection() {
+  Widget _buildActionsSection(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: ElevatedButton.icon(
-        onPressed: controller.openPDF,
+        onPressed: context.read<HistoryDetailCubit>().openPdf,
         icon: const Icon(Icons.open_in_new, color: Colors.white),
         label: const Text(
           'Open in PDF Viewer',
@@ -206,7 +247,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
   }
 
   // error state
-  Widget _buildErrorState() {
+  Widget _buildErrorState(BuildContext context, String errorMessage) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -229,7 +270,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             ),
             const SizedBox(height: 12),
             Text(
-              controller.errorMessage.value,
+              errorMessage,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.7),
                 fontSize: 14,
@@ -238,7 +279,7 @@ class HistoryDetailPage extends GetView<HistoryDetailController> {
             ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: () => Get.back(),
+              onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEC4899),
                 padding: const EdgeInsets.symmetric(
