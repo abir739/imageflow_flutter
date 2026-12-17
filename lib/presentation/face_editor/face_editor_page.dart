@@ -1,29 +1,83 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/face_effect.dart';
 import '../../domain/entities/face_region.dart';
 import '../../domain/entities/quad.dart';
-import 'face_editor_controller.dart';
+import '../../domain/entities/processing_type.dart';
+import '../common/leave_editor_sheet.dart';
+import '../common/photo_picker.dart';
+import '../routes/app_routes.dart';
+import 'face_editor_bloc.dart';
 
 const _background = Color(0xFF050816);
 const _surface = Color(0xFF1E1E2E);
 const _accent = Color(0xFFEC4899);
 
 /// Choose which faces to protect and how, with a live preview.
-class FaceEditorPage extends GetView<FaceEditorController> {
+class FaceEditorPage extends StatelessWidget {
   const FaceEditorPage({super.key});
+
+  /// Moves on when the result is saved or a new photo was picked, or shows
+  /// the latest message.
+  void _onChange(BuildContext context, FaceEditorState state) {
+    if (state.savedItemId case final id?) {
+      Get.offNamed(AppRoutes.result, arguments: {'itemId': id});
+    } else if (state.newPhotoPath case final path?) {
+      Get.offNamed(
+        AppRoutes.processing,
+        arguments: processingArgs(path, mode: ProcessingType.face),
+      );
+    } else {
+      state.notice?.show(context);
+    }
+  }
+
+  /// Back pressed: nothing is saved yet, so ask what to do with the photo.
+  Future<void> _leave(BuildContext context) async {
+    final bloc = context.read<FaceEditorBloc>();
+    if (bloc.state.saving) return;
+    final choice = await showLeaveEditorSheet(
+      context,
+      canSave: bloc.state.canSave && !bloc.state.rendering,
+    );
+    switch (choice) {
+      case LeaveChoice.save:
+        bloc.add(const FaceEditorSaved());
+      case LeaveChoice.retake:
+        bloc.add(const FacePhotoReplaced(ImageSource.camera));
+      case LeaveChoice.choosePhoto:
+        bloc.add(const FacePhotoReplaced(ImageSource.gallery));
+      case LeaveChoice.discard:
+        if (context.mounted) Navigator.pop(context);
+      case null:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    return BlocConsumer<FaceEditorBloc, FaceEditorState>(
+      listenWhen: (previous, current) =>
+          previous.savedItemId != current.savedItemId ||
+          previous.newPhotoPath != current.newPhotoPath ||
+          previous.notice != current.notice,
+      listener: _onChange,
+      builder: _screen,
+    );
+  }
+
+  Widget _screen(BuildContext context, FaceEditorState state) {
+    final bloc = context.read<FaceEditorBloc>();
     return PopScope(
       // Nothing is saved yet: back asks what to do instead of discarding.
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) controller.leave();
+        if (!didPop) _leave(context);
       },
       child: Scaffold(
         backgroundColor: _background,
@@ -35,36 +89,34 @@ class FaceEditorPage extends GetView<FaceEditorController> {
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: 'Back',
-            onPressed: controller.leave,
+            onPressed: () => _leave(context),
           ),
           actions: [
-            Obx(
-              () => IconButton(
-                icon: const Icon(Icons.undo),
-                tooltip: 'Undo',
-                onPressed: controller.canUndo ? controller.undo : null,
-              ),
+            IconButton(
+              icon: const Icon(Icons.undo),
+              tooltip: 'Undo',
+              onPressed: state.canUndo
+                  ? () => bloc.add(const FaceEditUndone())
+                  : null,
             ),
-            Obx(
-              () => IconButton(
-                icon: const Icon(Icons.redo),
-                tooltip: 'Redo',
-                onPressed: controller.canRedo ? controller.redo : null,
-              ),
+            IconButton(
+              icon: const Icon(Icons.redo),
+              tooltip: 'Redo',
+              onPressed: state.canRedo
+                  ? () => bloc.add(const FaceEditRedone())
+                  : null,
             ),
-            _menu(),
+            _menu(bloc, state),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(3),
-            child: Obx(
-              () => controller.rendering.value
-                  ? const LinearProgressIndicator(
-                      minHeight: 3,
-                      color: _accent,
-                      backgroundColor: Colors.transparent,
-                    )
-                  : const SizedBox(height: 3),
-            ),
+            child: state.rendering
+                ? const LinearProgressIndicator(
+                    minHeight: 3,
+                    color: _accent,
+                    backgroundColor: Colors.transparent,
+                  )
+                : const SizedBox(height: 3),
           ),
         ),
         body: SafeArea(
@@ -75,24 +127,22 @@ class FaceEditorPage extends GetView<FaceEditorController> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: _preview(),
+                      child: _preview(bloc, state),
                     ),
                   ),
-                  _controls(),
+                  _controls(bloc, state),
                 ],
               ),
-              Obx(
-                () => controller.saving.value
-                    ? const Positioned.fill(
-                        child: ColoredBox(
-                          color: Colors.black54,
-                          child: Center(
-                            child: CircularProgressIndicator(color: _accent),
-                          ),
+              state.saving
+                  ? const Positioned.fill(
+                      child: ColoredBox(
+                        color: Colors.black54,
+                        child: Center(
+                          child: CircularProgressIndicator(color: _accent),
                         ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ],
           ),
         ),
@@ -100,36 +150,38 @@ class FaceEditorPage extends GetView<FaceEditorController> {
     );
   }
 
-  Widget _menu() => Obx(() {
-    final edited = controller.isEdited;
-    return PopupMenuButton<_MenuAction>(
-      tooltip: 'More',
-      color: _surface,
-      onSelected: (action) => switch (action) {
-        _MenuAction.reset => controller.resetAll(),
-        _MenuAction.retake => controller.replacePhoto(ImageSource.camera),
-        _MenuAction.choosePhoto => controller.replacePhoto(ImageSource.gallery),
-      },
-      itemBuilder: (_) => [
-        _menuItem(
-          _MenuAction.reset,
-          Icons.restart_alt,
-          'Undo all changes',
-          enabled: edited,
-        ),
-        _menuItem(
-          _MenuAction.retake,
-          Icons.photo_camera_outlined,
-          'Retake photo',
-        ),
-        _menuItem(
-          _MenuAction.choosePhoto,
-          Icons.photo_library_outlined,
-          'Choose another photo',
-        ),
-      ],
-    );
-  });
+  Widget _menu(FaceEditorBloc bloc, FaceEditorState state) =>
+      PopupMenuButton<_MenuAction>(
+        tooltip: 'More',
+        color: _surface,
+        onSelected: (action) => switch (action) {
+          _MenuAction.reset => bloc.add(const FaceEditsReset()),
+          _MenuAction.retake => bloc.add(
+            const FacePhotoReplaced(ImageSource.camera),
+          ),
+          _MenuAction.choosePhoto => bloc.add(
+            const FacePhotoReplaced(ImageSource.gallery),
+          ),
+        },
+        itemBuilder: (_) => [
+          _menuItem(
+            _MenuAction.reset,
+            Icons.restart_alt,
+            'Undo all changes',
+            enabled: state.isEdited,
+          ),
+          _menuItem(
+            _MenuAction.retake,
+            Icons.photo_camera_outlined,
+            'Retake photo',
+          ),
+          _menuItem(
+            _MenuAction.choosePhoto,
+            Icons.photo_library_outlined,
+            'Choose another photo',
+          ),
+        ],
+      );
 
   PopupMenuItem<_MenuAction> _menuItem(
     _MenuAction value,
@@ -153,17 +205,13 @@ class FaceEditorPage extends GetView<FaceEditorController> {
     );
   }
 
-  Widget _preview() => Obx(() {
-    final preview = controller.preview.value;
+  Widget _preview(FaceEditorBloc bloc, FaceEditorState state) {
+    final preview = state.preview;
     if (preview == null) {
       return const Center(child: CircularProgressIndicator(color: _accent));
     }
-    final showOriginal = controller.showOriginal.value;
-    final shown = showOriginal
-        ? (controller.original.value ?? preview)
-        : preview;
-    // Read here so Obx tracks the selection (the painter reads it later).
-    final selected = controller.selected.toSet();
+    final showOriginal = state.showOriginal;
+    final shown = showOriginal ? (state.original ?? preview) : preview;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -178,15 +226,18 @@ class FaceEditorPage extends GetView<FaceEditorController> {
         return GestureDetector(
           onTapUp: (d) {
             final hit = _faceAt(
+              state.faces,
               PixelPoint(
                 (d.localPosition.dx - dest.left) / scale,
                 (d.localPosition.dy - dest.top) / scale,
               ),
             );
-            if (hit != null) controller.toggleFace(hit);
+            if (hit != null) bloc.add(FaceToggled(hit));
           },
-          onLongPressStart: (_) => controller.compare(true),
-          onLongPressEnd: (_) => controller.compare(false),
+          onLongPressStart: (_) =>
+              bloc.add(const FaceCompareChanged(holding: true)),
+          onLongPressEnd: (_) =>
+              bloc.add(const FaceCompareChanged(holding: false)),
           child: Stack(
             children: [
               Positioned.fromRect(
@@ -202,9 +253,9 @@ class FaceEditorPage extends GetView<FaceEditorController> {
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _FacesPainter(
-                      faces: controller.args.faces,
-                      selected: selected,
-                      coverage: controller.effect.value.coverage,
+                      faces: state.faces,
+                      selected: state.selected,
+                      coverage: state.effect.coverage,
                       origin: dest.topLeft,
                       scale: scale,
                     ),
@@ -216,13 +267,12 @@ class FaceEditorPage extends GetView<FaceEditorController> {
         );
       },
     );
-  });
+  }
 
   /// Index of the face under [p]: the smallest face whose box contains it.
-  int? _faceAt(PixelPoint p) {
+  int? _faceAt(List<FaceRegion> faces, PixelPoint p) {
     int? best;
     var bestArea = double.infinity;
-    final faces = controller.args.faces;
     for (var i = 0; i < faces.length; i++) {
       final b = faces[i].bounds.inflate(faces[i].size ~/ 5);
       final inside =
@@ -249,53 +299,47 @@ class FaceEditorPage extends GetView<FaceEditorController> {
     ),
   );
 
-  Widget _controls() => Padding(
+  Widget _controls(FaceEditorBloc bloc, FaceEditorState state) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     child: Column(
       children: [
-        Obx(() {
-          final n = controller.selected.length;
-          return Text(
-            n == 0
-                ? 'Tap a face to protect it'
-                : '$n of ${controller.faceCount} faces selected · '
-                      'tap a face to change, hold to compare',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: n == 0 ? _accent : Colors.white70,
-              fontSize: 14,
-            ),
-          );
-        }),
+        Text(
+          state.selected.isEmpty
+              ? 'Tap a face to protect it'
+              : '${state.selected.length} of ${state.faces.length} faces selected · '
+                    'tap a face to change, hold to compare',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: state.selected.isEmpty ? _accent : Colors.white70,
+            fontSize: 14,
+          ),
+        ),
         const SizedBox(height: 12),
-        Obx(() {
-          final current = controller.effect.value;
-          return Row(
-            children: [
-              for (final e in FaceEffect.values) ...[
-                Expanded(
-                  child: ChoiceChip(
-                    label: SizedBox(
-                      width: double.infinity,
-                      child: Text(e.label, textAlign: TextAlign.center),
-                    ),
-                    selected: current == e,
-                    onSelected: (_) => controller.selectEffect(e),
-                    selectedColor: _accent,
-                    backgroundColor: _surface,
-                    labelStyle: TextStyle(
-                      color: current == e ? Colors.white : Colors.white70,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    side: BorderSide.none,
-                    showCheckmark: false,
+        Row(
+          children: [
+            for (final e in FaceEffect.values) ...[
+              Expanded(
+                child: ChoiceChip(
+                  label: SizedBox(
+                    width: double.infinity,
+                    child: Text(e.label, textAlign: TextAlign.center),
                   ),
+                  selected: state.effect == e,
+                  onSelected: (_) => bloc.add(FaceEffectSelected(e)),
+                  selectedColor: _accent,
+                  backgroundColor: _surface,
+                  labelStyle: TextStyle(
+                    color: state.effect == e ? Colors.white : Colors.white70,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide.none,
+                  showCheckmark: false,
                 ),
-                if (e != FaceEffect.values.last) const SizedBox(width: 8),
-              ],
+              ),
+              if (e != FaceEffect.values.last) const SizedBox(width: 8),
             ],
-          );
-        }),
+          ],
+        ),
         const SizedBox(height: 12),
         const Row(
           children: [
@@ -313,26 +357,24 @@ class FaceEditorPage extends GetView<FaceEditorController> {
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          child: Obx(
-            () => ElevatedButton(
-              onPressed: controller.canSave && !controller.rendering.value
-                  ? controller.save
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _accent,
-                disabledBackgroundColor: _accent.withValues(alpha: 0.3),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+          child: ElevatedButton(
+            onPressed: state.canSave && !state.rendering
+                ? () => bloc.add(const FaceEditorSaved())
+                : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _accent,
+              disabledBackgroundColor: _accent.withValues(alpha: 0.3),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
-                'Save',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+            ),
+            child: const Text(
+              'Save',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ),

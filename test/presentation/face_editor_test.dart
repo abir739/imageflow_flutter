@@ -1,20 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/face_effect.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/pixel_rect.dart';
 import 'package:image_flow/domain/entities/rendered_image.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
-import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/face_editor/face_editor_args.dart';
-import 'package:image_flow/presentation/face_editor/face_editor_binding.dart';
-import 'package:image_flow/presentation/face_editor/face_editor_controller.dart';
+import 'package:image_flow/presentation/face_editor/face_editor_bloc.dart';
 import 'package:image_flow/presentation/face_editor/face_editor_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
@@ -59,14 +57,11 @@ void main() {
       path,
     ).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 60)));
     repository = FakeRepository(path);
-    getIt.registerSingleton<ImageProcessingRepository>(repository);
     picker = FakePhotoPicker();
-    getIt.registerSingleton<PhotoPicker>(picker);
   });
 
-  tearDown(() async {
+  tearDown(() {
     Get.reset();
-    await getIt.reset();
     dir.deleteSync(recursive: true);
   });
 
@@ -82,8 +77,14 @@ void main() {
           ),
           GetPage(
             name: AppRoutes.faceEditor,
-            page: FaceEditorPage.new,
-            binding: FaceEditorBinding(),
+            page: () => BlocProvider(
+              create: (_) => FaceEditorBloc(
+                repository,
+                picker,
+                Get.arguments as FaceEditorArgs,
+              )..add(const FaceEditorStarted()),
+              child: const FaceEditorPage(),
+            ),
           ),
         ],
       ),
@@ -118,18 +119,18 @@ void main() {
     tester,
   ) async {
     await openEditor(tester);
-    final controller = Get.find<FaceEditorController>();
+    final bloc = tester.element(find.byType(Scaffold)).read<FaceEditorBloc>();
 
     await tester.tap(find.text('Pixelate'));
     await tester.pumpAndSettle();
     expect(repository.renders.last, (FaceEffect.pixelate, 2));
 
-    controller.toggleFace(0);
+    bloc.add(const FaceToggled(0));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 of 2 faces selected'), findsOneWidget);
     expect(repository.renders.last, (FaceEffect.pixelate, 1));
 
-    controller.toggleFace(1);
+    bloc.add(const FaceToggled(1));
     await tester.pumpAndSettle();
     expect(find.text('Tap a face to protect it'), findsOneWidget);
     final save = tester.widget<ElevatedButton>(
@@ -139,8 +140,8 @@ void main() {
 
     // Re-selecting both: the earlier render is reused, not recomputed.
     final before = repository.renders.length;
-    controller.toggleFace(0);
-    controller.toggleFace(1);
+    bloc.add(const FaceToggled(0));
+    bloc.add(const FaceToggled(1));
     await tester.pumpAndSettle();
     expect(repository.renders.length, before + 1, reason: 'only {0} is new');
   });
@@ -154,7 +155,7 @@ void main() {
     tester,
   ) async {
     await openEditor(tester);
-    final controller = Get.find<FaceEditorController>();
+    final bloc = tester.element(find.byType(Scaffold)).read<FaceEditorBloc>();
     IconButton button(String tooltip) => tester.widget<IconButton>(
       find.widgetWithIcon(
         IconButton,
@@ -167,20 +168,20 @@ void main() {
 
     await tester.tap(find.text('Pixelate'));
     await tester.pumpAndSettle();
-    controller.toggleFace(0);
+    bloc.add(const FaceToggled(0));
     await tester.pumpAndSettle();
-    expect(controller.isEdited, isTrue);
+    expect(bloc.state.isEdited, isTrue);
 
     await tester.tap(find.byIcon(Icons.undo));
     await tester.pumpAndSettle();
-    expect(controller.selected, {0, 1});
-    expect(controller.effect.value, FaceEffect.pixelate);
+    expect(bloc.state.selected, {0, 1});
+    expect(bloc.state.effect, FaceEffect.pixelate);
 
     final rendersBefore = repository.renders.length;
     await tester.tap(find.byIcon(Icons.undo));
     await tester.pumpAndSettle();
-    expect(controller.effect.value, FaceEffect.blur);
-    expect(controller.isEdited, isFalse);
+    expect(bloc.state.effect, FaceEffect.blur);
+    expect(bloc.state.isEdited, isFalse);
     expect(button('Undo').onPressed, isNull);
     expect(
       repository.renders.length,
@@ -190,10 +191,10 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.redo));
     await tester.pumpAndSettle();
-    expect(controller.effect.value, FaceEffect.pixelate);
+    expect(bloc.state.effect, FaceEffect.pixelate);
 
     // A new change clears redo.
-    controller.toggleFace(1);
+    bloc.add(const FaceToggled(1));
     await tester.pumpAndSettle();
     expect(button('Redo').onPressed, isNull);
 
@@ -202,14 +203,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Undo all changes'));
     await tester.pumpAndSettle();
-    expect(controller.effect.value, FaceEffect.blur);
-    expect(controller.selected, {0, 1});
-    expect(controller.isEdited, isFalse);
+    expect(bloc.state.effect, FaceEffect.blur);
+    expect(bloc.state.selected, {0, 1});
+    expect(bloc.state.isEdited, isFalse);
 
     await tester.tap(find.byIcon(Icons.undo));
     await tester.pumpAndSettle();
-    expect(controller.effect.value, FaceEffect.pixelate);
-    expect(controller.selected, {0});
+    expect(bloc.state.effect, FaceEffect.pixelate);
+    expect(bloc.state.selected, {0});
   });
 
   testWidgets('back asks first: keep editing stays, discard leaves', (
