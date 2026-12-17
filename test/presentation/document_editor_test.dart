@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/document_detection.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
 import 'package:image_flow/domain/entities/pixel_rect.dart';
@@ -14,10 +14,8 @@ import 'package:image_flow/domain/entities/quad.dart';
 import 'package:image_flow/domain/entities/scan_filter.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/image_processing_repository.dart';
-import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_args.dart';
-import 'package:image_flow/presentation/document_editor/document_editor_binding.dart';
-import 'package:image_flow/presentation/document_editor/document_editor_controller.dart';
+import 'package:image_flow/presentation/document_editor/document_editor_bloc.dart';
 import 'package:image_flow/presentation/document_editor/document_editor_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
@@ -109,14 +107,11 @@ void main() {
       imagePath,
     ).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 60)));
     repository = FakeRepository(imagePath);
-    getIt.registerSingleton<ImageProcessingRepository>(repository);
     picker = FakePhotoPicker();
-    getIt.registerSingleton<PhotoPicker>(picker);
   });
 
-  tearDown(() async {
+  tearDown(() {
     Get.reset();
-    await getIt.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -138,8 +133,14 @@ void main() {
           GetPage(name: AppRoutes.result, page: () => const Text('Result')),
           GetPage(
             name: AppRoutes.documentEditor,
-            page: DocumentEditorPage.new,
-            binding: DocumentEditorBinding(),
+            page: () => BlocProvider(
+              create: (_) => DocumentEditorBloc(
+                repository,
+                picker,
+                Get.arguments as DocumentEditorArgs,
+              ),
+              child: const DocumentEditorPage(),
+            ),
           ),
         ],
       ),
@@ -243,7 +244,9 @@ void main() {
     tester,
   ) async {
     await openEditor(tester, DetectionSource.edges);
-    final controller = Get.find<DocumentEditorController>();
+    final bloc = tester
+        .element(find.byType(Scaffold))
+        .read<DocumentEditorBloc>();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('B&W Scan'));
@@ -256,29 +259,29 @@ void main() {
     expect(find.text('Adjust page 2'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(controller.filter.value, ScanFilter.blackWhite);
+    expect(bloc.state.filter, ScanFilter.blackWhite);
     expect(find.text('Save PDF · 2 pages'), findsOneWidget);
 
     // Page 3 from the gallery, then removed again.
     await addPage(tester, '/picked/third.jpg', source: 'Choose from gallery');
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(controller.pages.length, 3);
-    final third = controller.pages[2].imagePath;
+    expect(bloc.state.pages.length, 3);
+    final third = bloc.state.pages[2].imagePath;
     await tester.tap(find.byTooltip('Remove page'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
-    expect(controller.pages.length, 2);
-    expect(controller.current.value, 1, reason: 'the last page is shown');
+    expect(bloc.state.pages.length, 2);
+    expect(bloc.state.current, 1, reason: 'the last page is shown');
     expect(repository.deleted, contains(third));
 
     // Moving page 2 to the front keeps it selected.
-    final second = controller.pages[1].imagePath;
-    controller.movePage(1, 0);
+    final second = bloc.state.pages[1].imagePath;
+    bloc.add(const DocumentPageMoved(1, 0));
     await tester.pumpAndSettle();
-    expect(controller.pages.first.imagePath, second);
-    expect(controller.current.value, 0);
+    expect(bloc.state.pages.first.imagePath, second);
+    expect(bloc.state.current, 0);
 
     await tester.tap(find.text('Save PDF · 2 pages'));
     // Saving reads the PDF size from disk: let real time pass.
@@ -302,16 +305,18 @@ void main() {
     tester,
   ) async {
     await openEditor(tester, DetectionSource.edges);
-    final controller = Get.find<DocumentEditorController>();
+    final bloc = tester
+        .element(find.byType(Scaffold))
+        .read<DocumentEditorBloc>();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
     await addPage(tester, '/picked/second.jpg');
-    final added = controller.page.imagePath;
+    final added = bloc.state.page.imagePath;
     await tester.binding.handlePopRoute(); // system back
     await tester.pumpAndSettle();
     expect(find.text('Choose a look'), findsOneWidget);
-    expect(controller.pages.length, 1);
+    expect(bloc.state.pages.length, 1);
     expect(repository.deleted, contains(added));
     expect(find.text('Leave without saving?'), findsNothing);
 
@@ -324,7 +329,9 @@ void main() {
 
   testWidgets('a cancelled picker adds nothing', (tester) async {
     await openEditor(tester, DetectionSource.edges);
-    final controller = Get.find<DocumentEditorController>();
+    final bloc = tester
+        .element(find.byType(Scaffold))
+        .read<DocumentEditorBloc>();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
@@ -333,7 +340,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Take a photo'));
     await tester.pumpAndSettle();
-    expect(controller.pages.length, 1);
+    expect(bloc.state.pages.length, 1);
     expect(find.text('Choose a look'), findsOneWidget);
   });
 }

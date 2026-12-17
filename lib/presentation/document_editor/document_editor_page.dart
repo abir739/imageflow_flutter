@@ -1,11 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../domain/entities/processing_type.dart';
 import '../../domain/entities/scan_filter.dart';
+import '../common/leave_editor_sheet.dart';
+import '../common/photo_picker.dart';
 import '../common/photo_source_sheet.dart';
-import 'document_editor_controller.dart';
+import '../routes/app_routes.dart';
+import 'document_editor_bloc.dart';
 import 'scan_page.dart';
 import 'widgets/quad_editor.dart';
 
@@ -17,77 +23,145 @@ const _thumbHeight = 80.0;
 
 /// Per page: adjust the corners, then pick a look. The look step lists the
 /// pages, where more can be added, reordered or removed, and saves the PDF.
-class DocumentEditorPage extends GetView<DocumentEditorController> {
+class DocumentEditorPage extends StatelessWidget {
   const DocumentEditorPage({super.key});
+
+  /// Moves on when the scan is saved or a new photo was picked, or shows the
+  /// latest message.
+  void _onChange(BuildContext context, DocumentEditorState state) {
+    if (state.savedItemId case final id?) {
+      Get.offNamed(AppRoutes.result, arguments: {'itemId': id});
+    } else if (state.newPhotoPath case final path?) {
+      Get.offNamed(
+        AppRoutes.processing,
+        arguments: processingArgs(path, mode: ProcessingType.document),
+      );
+    } else {
+      state.notice?.show(context);
+    }
+  }
+
+  /// Back pressed: one step back inside the editor, or ask what to do with
+  /// the unsaved scan. Never discards silently.
+  Future<void> _back(BuildContext context) async {
+    final bloc = context.read<DocumentEditorBloc>();
+    final state = bloc.state;
+    if (state.busy) return;
+    if (!state.backLeaves) {
+      bloc.add(const DocumentStepBack());
+      return;
+    }
+
+    final n = state.pages.length;
+    final choice = await showLeaveEditorSheet(
+      context,
+      canSave: state.canSave,
+      message: n == 1
+          ? "This scan hasn't been saved yet."
+          : "These $n pages haven't been saved yet.",
+    );
+    switch (choice) {
+      case LeaveChoice.save:
+        bloc.add(const DocumentEditorSaved());
+      case LeaveChoice.retake:
+        bloc.add(const DocumentPhotoReplaced(ImageSource.camera));
+      case LeaveChoice.choosePhoto:
+        bloc.add(const DocumentPhotoReplaced(ImageSource.gallery));
+      case LeaveChoice.discard:
+        if (context.mounted) Navigator.pop(context);
+      case null:
+        break;
+    }
+  }
+
+  /// Dragging a corner sends many states that only the corner view shows
+  /// (see [_cornersView] and [_cornersControls]), so the screen skips them.
+  bool _changesScreen(DocumentEditorState a, DocumentEditorState b) =>
+      a.step != b.step ||
+      a.current != b.current ||
+      a.pages.length != b.pages.length ||
+      a.busyMessage != b.busyMessage ||
+      (b.step == EditorStep.filter && a != b);
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final onCorners = controller.step.value == EditorStep.corners;
-      final pageCount = controller.pages.length;
-      return PopScope(
-        // Back never discards silently: see DocumentEditorController.back.
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) controller.back();
-        },
-        child: Scaffold(
-          backgroundColor: _background,
-          appBar: AppBar(
+    return BlocConsumer<DocumentEditorBloc, DocumentEditorState>(
+      listenWhen: (previous, current) =>
+          previous.savedItemId != current.savedItemId ||
+          previous.newPhotoPath != current.newPhotoPath ||
+          previous.notice != current.notice,
+      listener: _onChange,
+      buildWhen: _changesScreen,
+      builder: (context, state) {
+        final onCorners = state.step == EditorStep.corners;
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _back(context);
+          },
+          child: Scaffold(
             backgroundColor: _background,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            centerTitle: true,
-            title: Text(
-              !onCorners
-                  ? 'Choose a look'
-                  : pageCount > 1
-                  ? 'Adjust page ${controller.current.value + 1}'
-                  : 'Adjust corners',
+            appBar: AppBar(
+              backgroundColor: _background,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              centerTitle: true,
+              title: Text(
+                !onCorners
+                    ? 'Choose a look'
+                    : state.pages.length > 1
+                    ? 'Adjust page ${state.current + 1}'
+                    : 'Adjust corners',
+              ),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back',
+                onPressed: () => _back(context),
+              ),
             ),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Back',
-              onPressed: controller.back,
-            ),
-          ),
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: onCorners ? _cornersView() : _previewView(),
+            body: SafeArea(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: onCorners
+                              ? _cornersView()
+                              : _previewView(state.previewPath),
+                        ),
                       ),
-                    ),
-                    onCorners ? _cornersControls() : _filterControls(context),
-                  ],
-                ),
-                if (controller.busyMessage.value != null)
-                  _busyOverlay(controller.busyMessage.value!),
-              ],
+                      onCorners
+                          ? _cornersControls()
+                          : _filterControls(context, state),
+                    ],
+                  ),
+                  if (state.busyMessage case final message?)
+                    _busyOverlay(message),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
-  Widget _cornersView() => Obx(
-    () => QuadEditor(
-      key: ValueKey(controller.page.imagePath),
-      imagePath: controller.page.imagePath,
-      imageWidth: controller.imageWidth,
-      imageHeight: controller.imageHeight,
-      quad: controller.quad.value,
-      onCornerMoved: controller.moveCorner,
+  Widget _cornersView() => BlocBuilder<DocumentEditorBloc, DocumentEditorState>(
+    builder: (context, state) => QuadEditor(
+      key: ValueKey(state.page.imagePath),
+      imagePath: state.page.imagePath,
+      imageWidth: state.imageWidth,
+      imageHeight: state.imageHeight,
+      quad: state.quad,
+      onCornerMoved: (index, point) => context.read<DocumentEditorBloc>().add(
+        DocumentCornerMoved(index, point),
+      ),
     ),
   );
 
-  Widget _previewView() => Obx(() {
-    final path = controller.previewPath.value;
+  Widget _previewView(String? path) {
     if (path == null) return const SizedBox.shrink();
     return Center(
       child: Image.file(
@@ -97,131 +171,139 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
         gaplessPlayback: true,
       ),
     );
-  });
+  }
 
   Widget _cornersControls() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    child: Obx(
-      () => Column(
-        children: [
-          Text(
-            controller.hint,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: controller.cornersValid ? Colors.white70 : _accent,
-              fontSize: 14,
+    child: BlocBuilder<DocumentEditorBloc, DocumentEditorState>(
+      builder: (context, state) {
+        final bloc = context.read<DocumentEditorBloc>();
+        return Column(
+          children: [
+            Text(
+              state.hint,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: state.cornersValid ? Colors.white70 : _accent,
+                fontSize: 14,
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _secondaryButton(
-                Icons.auto_fix_high,
-                'Detected',
-                controller.resetCorners,
-              ),
-              const SizedBox(width: 8),
-              _secondaryButton(
-                Icons.crop_free,
-                'Full image',
-                controller.useFullImage,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _primaryButton(
-                  'Next',
-                  controller.cornersValid ? controller.goToFilters : null,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _secondaryButton(
+                  Icons.auto_fix_high,
+                  'Detected',
+                  () => bloc.add(const DocumentCornersReset()),
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
+                const SizedBox(width: 8),
+                _secondaryButton(
+                  Icons.crop_free,
+                  'Full image',
+                  () => bloc.add(const DocumentFullImageUsed()),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _primaryButton(
+                    'Next',
+                    state.cornersValid
+                        ? () => bloc.add(const DocumentCornersAccepted())
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     ),
   );
 
-  Widget _filterControls(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    child: Column(
-      children: [
-        _pageStrip(context),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 44,
-          child: Obx(() {
-            // Read here, not in itemBuilder: the list builds items lazily,
-            // after Obx has stopped tracking which values it depends on.
-            final current = controller.filter.value;
-            return ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: ScanFilter.values.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final f = ScanFilter.values[i];
-                final selected = current == f;
-                return ChoiceChip(
-                  label: Text(f.label),
-                  selected: selected,
-                  onSelected: (_) => controller.selectFilter(f),
-                  selectedColor: _accent,
-                  backgroundColor: _surface,
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.white : Colors.white70,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  side: BorderSide.none,
-                  showCheckmark: false,
-                );
-              },
-            );
-          }),
-        ),
-        const SizedBox(height: 12),
-        Row(
+  Widget _filterControls(BuildContext context, DocumentEditorState state) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
           children: [
-            _secondaryButton(Icons.crop, 'Corners', controller.editCorners),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Obx(() {
-                final n = controller.pages.length;
-                return _primaryButton(
-                  n == 1 ? 'Save PDF' : 'Save PDF · $n pages',
-                  controller.save,
-                );
-              }),
+            _pageStrip(context, state),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: ScanFilter.values.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final f = ScanFilter.values[i];
+                  final selected = state.filter == f;
+                  return ChoiceChip(
+                    label: Text(f.label),
+                    selected: selected,
+                    onSelected: (_) => context.read<DocumentEditorBloc>().add(
+                      DocumentFilterSelected(f),
+                    ),
+                    selectedColor: _accent,
+                    backgroundColor: _surface,
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    side: BorderSide.none,
+                    showCheckmark: false,
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _secondaryButton(
+                  Icons.crop,
+                  'Corners',
+                  () => context.read<DocumentEditorBloc>().add(
+                    const DocumentCornersReopened(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _primaryButton(
+                    state.pages.length == 1
+                        ? 'Save PDF'
+                        : 'Save PDF · ${state.pages.length} pages',
+                    () => context.read<DocumentEditorBloc>().add(
+                      const DocumentEditorSaved(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-      ],
-    ),
-  );
+      );
 
   /// Thumbnails of the pages: tap to edit one, hold and drag to reorder.
-  Widget _pageStrip(BuildContext context) => Obx(() {
-    // Read here: the list builds its children after Obx stops tracking.
-    final pages = controller.pages.toList();
-    final current = controller.current.value;
-    final canAdd = controller.canAddPage;
+  Widget _pageStrip(BuildContext context, DocumentEditorState state) {
+    final pages = state.pages;
     return SizedBox(
       height: _thumbHeight,
       child: ReorderableListView(
         scrollDirection: Axis.horizontal,
-        onReorder: (from, to) =>
-            controller.movePage(from, to > from ? to - 1 : to),
-        footer: canAdd ? _addPageTile(context) : null,
+        onReorder: (from, to) => context.read<DocumentEditorBloc>().add(
+          DocumentPageMoved(from, to > from ? to - 1 : to),
+        ),
+        footer: state.canAddPage ? _addPageTile(context) : null,
         children: [
           for (var i = 0; i < pages.length; i++)
             _pageThumb(
               context,
               pages[i],
               i,
-              selected: i == current,
+              selected: i == state.current,
               canRemove: pages.length > 1,
             ),
         ],
       ),
     );
-  });
+  }
 
   Widget _pageThumb(
     BuildContext context,
@@ -233,7 +315,8 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
     key: ValueKey(page.imagePath),
     padding: const EdgeInsets.only(right: 8),
     child: GestureDetector(
-      onTap: () => controller.selectPage(index),
+      onTap: () =>
+          context.read<DocumentEditorBloc>().add(DocumentPageSelected(index)),
       child: Stack(
         children: [
           Container(
@@ -331,6 +414,7 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
   );
 
   Future<void> _confirmRemove(BuildContext context, int index) async {
+    final bloc = context.read<DocumentEditorBloc>();
     final remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -354,12 +438,13 @@ class DocumentEditorPage extends GetView<DocumentEditorController> {
         ],
       ),
     );
-    if (remove ?? false) await controller.removePage(index);
+    if (remove ?? false) bloc.add(DocumentPageRemoved(index));
   }
 
   Future<void> _chooseSource(BuildContext context) async {
+    final bloc = context.read<DocumentEditorBloc>();
     final source = await showPhotoSourceSheet(context, title: 'Add a page');
-    if (source != null) await controller.addPage(source);
+    if (source != null) bloc.add(DocumentPageAdded(source));
   }
 
   Widget _primaryButton(String label, VoidCallback? onPressed) =>

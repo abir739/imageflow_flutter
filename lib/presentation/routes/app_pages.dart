@@ -4,7 +4,8 @@ import '../../core/service_locator.dart';
 import '../../domain/entities/processing_type.dart';
 import '../../domain/repositories/history_repository.dart';
 import '../../domain/repositories/image_processing_repository.dart';
-import '../document_editor/document_editor_binding.dart';
+import '../document_editor/document_editor_args.dart';
+import '../document_editor/document_editor_bloc.dart';
 import '../document_editor/document_editor_page.dart';
 import '../face_editor/face_editor_args.dart';
 import '../face_editor/face_editor_bloc.dart';
@@ -53,8 +54,17 @@ class AppPages {
 
     GetPage<DocumentEditorPage>(
       name: AppRoutes.documentEditor,
-      page: DocumentEditorPage.new,
-      binding: DocumentEditorBinding(),
+      page: () {
+        final args = Get.arguments as DocumentEditorArgs;
+        return BlocProvider(
+          create: (_) => DocumentEditorBloc(
+            getIt<ImageProcessingRepository>(),
+            getIt<PhotoPicker>(),
+            args,
+          ),
+          child: const DocumentEditorPage(),
+        );
+      },
     ),
 
     GetPage<FaceEditorPage>(
