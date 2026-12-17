@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/document_detection.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
@@ -55,14 +56,19 @@ class FakeRepository implements ImageProcessingRepository {
 }
 
 void main() {
-  tearDown(Get.reset);
+  tearDown(() async {
+    Get.reset();
+    await getIt.reset();
+  });
 
   Future<void> process(
     WidgetTester tester,
     ImageAnalysis analysis, {
     ProcessingType? mode,
   }) async {
-    Get.put<ImageProcessingRepository>(FakeRepository(analysis));
+    getIt.registerSingleton<ImageProcessingRepository>(
+      FakeRepository(analysis),
+    );
     await tester.pumpWidget(
       GetMaterialApp(
         initialRoute: '/start',

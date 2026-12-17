@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/history_repository.dart';
@@ -32,11 +33,14 @@ void main() {
   setUp(() {
     history = FakeHistoryRepository();
     picker = FakePhotoPicker();
-    Get.put<HistoryRepository>(history);
-    Get.put<PhotoPicker>(picker);
+    getIt.registerSingleton<HistoryRepository>(history);
+    getIt.registerSingleton<PhotoPicker>(picker);
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    Get.reset();
+    await getIt.reset();
+  });
 
   Future<void> openHome(WidgetTester tester) async {
     // A tall screen so the whole history fits.

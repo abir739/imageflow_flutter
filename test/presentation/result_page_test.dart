@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/domain/repositories/history_repository.dart';
@@ -28,11 +29,12 @@ void main() {
     File(before).writeAsBytesSync(png);
     File(after).writeAsBytesSync(png);
     history = FakeHistoryRepository();
-    Get.put<HistoryRepository>(history);
+    getIt.registerSingleton<HistoryRepository>(history);
   });
 
-  tearDown(() {
+  tearDown(() async {
     Get.reset();
+    await getIt.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {

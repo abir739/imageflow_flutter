@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/repositories/history_repository.dart';
 import 'package:image_flow/main.dart';
 import 'package:image_flow/presentation/common/photo_picker.dart';
@@ -7,21 +8,21 @@ import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'presentation/fake_history_repository.dart';
 import 'presentation/fake_photo_picker.dart';
 
-class TestBinding extends Bindings {
-  @override
-  void dependencies() {
-    Get.put<HistoryRepository>(FakeHistoryRepository(), permanent: true);
-    Get.put<PhotoPicker>(FakePhotoPicker(), permanent: true);
-  }
-}
-
 void main() {
-  tearDown(Get.reset);
+  setUp(() {
+    getIt.registerSingleton<HistoryRepository>(FakeHistoryRepository());
+    getIt.registerSingleton<PhotoPicker>(FakePhotoPicker());
+  });
+
+  tearDown(() async {
+    Get.reset();
+    await getIt.reset();
+  });
 
   testWidgets('app starts on the home screen with an empty history', (
     tester,
   ) async {
-    await tester.pumpWidget(ImageFlowApp(initialBinding: TestBinding()));
+    await tester.pumpWidget(const ImageFlowApp());
     await tester.pumpAndSettle();
 
     expect(find.text('ImageFlow'), findsOneWidget);

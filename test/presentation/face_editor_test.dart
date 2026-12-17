@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/face_effect.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/pixel_rect.dart';
@@ -58,13 +59,14 @@ void main() {
       path,
     ).writeAsBytesSync(img.encodePng(img.Image(width: 40, height: 60)));
     repository = FakeRepository(path);
-    Get.put<ImageProcessingRepository>(repository);
+    getIt.registerSingleton<ImageProcessingRepository>(repository);
     picker = FakePhotoPicker();
-    Get.put<PhotoPicker>(picker);
+    getIt.registerSingleton<PhotoPicker>(picker);
   });
 
-  tearDown(() {
+  tearDown(() async {
     Get.reset();
+    await getIt.reset();
     dir.deleteSync(recursive: true);
   });
 
