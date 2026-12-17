@@ -2,14 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
-import 'package:image_flow/domain/repositories/history_repository.dart';
-import 'package:image_flow/presentation/result/result_binding.dart';
+import 'package:image_flow/presentation/result/result_cubit.dart';
 import 'package:image_flow/presentation/result/result_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 
@@ -29,12 +28,10 @@ void main() {
     File(before).writeAsBytesSync(png);
     File(after).writeAsBytesSync(png);
     history = FakeHistoryRepository();
-    getIt.registerSingleton<HistoryRepository>(history);
   });
 
-  tearDown(() async {
+  tearDown(() {
     Get.reset();
-    await getIt.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -64,16 +61,21 @@ void main() {
       GetMaterialApp(
         initialRoute: '/start',
         getPages: [
-          GetPage(name: '/start', page: () => const Text('Start')),
+          GetPage(
+            name: '/start',
+            page: () => const Scaffold(body: Text('Start')),
+          ),
           GetPage(
             name: AppRoutes.result,
-            page: ResultPage.new,
-            binding: ResultBinding(),
+            page: () => BlocProvider(
+              create: (_) => ResultCubit(history)..load('a'),
+              child: const ResultPage(),
+            ),
           ),
         ],
       ),
     );
-    Get.toNamed(AppRoutes.result, arguments: {'itemId': 'a'});
+    Get.toNamed(AppRoutes.result);
     await tester.pumpAndSettle();
   }
 

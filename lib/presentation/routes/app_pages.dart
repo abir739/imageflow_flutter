@@ -12,7 +12,7 @@ import '../home/home_binding.dart';
 import '../home/home_page.dart';
 import '../processing/processing_binding.dart';
 import '../processing/processing_page.dart';
-import '../result/result_binding.dart';
+import '../result/result_cubit.dart';
 import '../result/result_page.dart';
 import 'app_routes.dart';
 
@@ -48,8 +48,13 @@ class AppPages {
 
     GetPage<ResultPage>(
       name: AppRoutes.result,
-      page: ResultPage.new,
-      binding: ResultBinding(),
+      page: () {
+        final itemId = _itemId();
+        return BlocProvider(
+          create: (_) => ResultCubit(getIt<HistoryRepository>())..load(itemId),
+          child: const ResultPage(),
+        );
+      },
     ),
 
     GetPage<HistoryDetailPage>(

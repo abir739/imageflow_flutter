@@ -1,75 +1,83 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../common/share_item.dart';
-import 'result_controller.dart';
+import 'result_cubit.dart';
 import 'widgets/ocr_text_display.dart';
 
-class ResultPage extends GetView<ResultController> {
+class ResultPage extends StatelessWidget {
   const ResultPage({super.key});
+
+  /// Back to the home screen that is already open, so its list keeps
+  /// following history changes.
+  void _done(BuildContext context) =>
+      Navigator.of(context).popUntil((route) => route.isFirst);
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF050816),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF050816),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: controller.done,
-        ),
-        title: Obx(() {
-          final item = controller.item.value;
-          if (item == null) return const SizedBox.shrink();
-
-          return Text(
-            item.type == ProcessingType.face
-                ? 'Faces protected'
-                : 'PDF Created',
-            style: const TextStyle(color: Colors.white),
-          );
-        }),
-        centerTitle: true,
-        actions: [
-          Obx(() {
-            final item = controller.item.value;
-            if (item == null) return const SizedBox.shrink();
-            return IconButton(
-              tooltip: 'Share',
-              icon: const Icon(Icons.share_outlined, color: Colors.white),
-              onPressed: () => shareItem(context, item),
-            );
-          }),
-        ],
-      ),
-      body: SafeArea(
-        child: Obx(() {
-          if (controller.isLoading.value) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFFEC4899)),
-            );
-          }
-
-          if (controller.item.value == null) {
-            return _buildErrorState();
-          }
-
-          final item = controller.item.value!;
-
-          // Show appropriate result based on type
-          return item.type == ProcessingType.face
-              ? _buildFaceResult(item)
-              : _buildDocumentResult(item);
-        }),
-      ),
+    return BlocConsumer<ResultCubit, ResultState>(
+      listenWhen: (previous, current) => previous.notice != current.notice,
+      listener: (context, state) => state.notice?.show(context),
+      builder: (context, state) {
+        final item = state.item;
+        return Scaffold(
+          backgroundColor: const Color(0xFF050816),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF050816),
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              onPressed: () => _done(context),
+            ),
+            title: item == null
+                ? null
+                : Text(
+                    item.type == ProcessingType.face
+                        ? 'Faces protected'
+                        : 'PDF Created',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+            centerTitle: true,
+            actions: [
+              if (item != null)
+                IconButton(
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.share_outlined, color: Colors.white),
+                  onPressed: () => shareItem(context, item),
+                ),
+            ],
+          ),
+          body: SafeArea(child: _body(context, state)),
+        );
+      },
     );
   }
 
+  Widget _body(BuildContext context, ResultState state) {
+    if (state.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFEC4899)),
+      );
+    }
+
+    final item = state.item;
+    if (item == null) return _buildErrorState(context, state.errorMessage);
+
+    // Show appropriate result based on type
+    return item.type == ProcessingType.face
+        ? _buildFaceResult(context, item, showBefore: state.showBefore)
+        : _buildDocumentResult(context, item);
+  }
+
   // Face processing result + before/after comparison
-  Widget _buildFaceResult(ProcessedItem item) {
+  Widget _buildFaceResult(
+    BuildContext context,
+    ProcessedItem item, {
+    required bool showBefore,
+  }) {
+    final cubit = context.read<ResultCubit>();
     return Column(
       children: [
         // Before/After toggle
@@ -81,12 +89,8 @@ class ResultPage extends GetView<ResultController> {
                 child: _ToggleButton(
                   label: 'Before',
                   sublabel: 'Original',
-                  isSelected: controller.showBefore.value,
-                  onTap: () {
-                    if (!controller.showBefore.value) {
-                      controller.toggleView();
-                    }
-                  },
+                  isSelected: showBefore,
+                  onTap: () => cubit.show(before: true),
                 ),
               ),
               const SizedBox(width: 16),
@@ -94,12 +98,8 @@ class ResultPage extends GetView<ResultController> {
                 child: _ToggleButton(
                   label: 'After',
                   sublabel: 'Protected',
-                  isSelected: !controller.showBefore.value,
-                  onTap: () {
-                    if (controller.showBefore.value) {
-                      controller.toggleView();
-                    }
-                  },
+                  isSelected: !showBefore,
+                  onTap: () => cubit.show(before: false),
                 ),
               ),
             ],
@@ -113,13 +113,10 @@ class ResultPage extends GetView<ResultController> {
               padding: const EdgeInsets.all(24.0),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Obx(() {
-                  final imagePath = controller.showBefore.value
-                      ? item.originalPath
-                      : item.outputPath;
-
-                  return Image.file(File(imagePath), fit: BoxFit.contain);
-                }),
+                child: Image.file(
+                  File(showBefore ? item.originalPath : item.outputPath),
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
@@ -130,7 +127,7 @@ class ResultPage extends GetView<ResultController> {
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: controller.done,
+              onPressed: () => _done(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEC4899),
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -154,7 +151,7 @@ class ResultPage extends GetView<ResultController> {
   }
 
   // document processing + PDF preview + OCR Text
-  Widget _buildDocumentResult(ProcessedItem item) {
+  Widget _buildDocumentResult(BuildContext context, ProcessedItem item) {
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -243,7 +240,7 @@ class ResultPage extends GetView<ResultController> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: controller.openPDF,
+                    onPressed: context.read<ResultCubit>().openPdf,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       side: const BorderSide(color: Color(0xFFEC4899)),
@@ -266,7 +263,7 @@ class ResultPage extends GetView<ResultController> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: controller.done,
+                    onPressed: () => _done(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEC4899),
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -293,7 +290,7 @@ class ResultPage extends GetView<ResultController> {
   }
 
   // Error state
-  Widget _buildErrorState() {
+  Widget _buildErrorState(BuildContext context, String errorMessage) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -316,7 +313,7 @@ class ResultPage extends GetView<ResultController> {
             ),
             const SizedBox(height: 12),
             Text(
-              controller.errorMessage.value,
+              errorMessage,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.7),
                 fontSize: 14,
@@ -325,7 +322,7 @@ class ResultPage extends GetView<ResultController> {
             ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: controller.done,
+              onPressed: () => _done(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEC4899),
                 padding: const EdgeInsets.symmetric(

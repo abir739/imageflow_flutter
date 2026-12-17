@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:image_flow/core/service_locator.dart';
@@ -8,7 +9,8 @@ import 'package:image_flow/domain/repositories/history_repository.dart';
 import 'package:image_flow/presentation/common/photo_picker.dart';
 import 'package:image_flow/presentation/home/home_binding.dart';
 import 'package:image_flow/presentation/home/home_page.dart';
-import 'package:image_flow/presentation/result/result_controller.dart';
+import 'package:image_flow/presentation/result/result_cubit.dart';
+import 'package:image_flow/presentation/result/result_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -62,10 +64,9 @@ void main() {
           ),
           GetPage(
             name: AppRoutes.result,
-            // Only "Done" matters here; onInit (loading the item) is not run.
-            page: () => TextButton(
-              onPressed: ResultController(history).done,
-              child: const Text('Done'),
+            page: () => BlocProvider(
+              create: (_) => ResultCubit(history)..load('x'),
+              child: const ResultPage(),
             ),
           ),
         ],
@@ -124,10 +125,12 @@ void main() {
     await openHome(tester);
     Get.toNamed(AppRoutes.processing);
     await tester.pumpAndSettle();
+    // Like the editors: save first, then show the real result screen.
+    await history.save(item('x', ProcessingType.face, '8 faces pixelated', 5));
     Get.offNamed(AppRoutes.result);
     await tester.pumpAndSettle();
+    expect(find.text('Faces protected'), findsOneWidget);
 
-    await history.save(item('x', ProcessingType.face, '8 faces pixelated', 5));
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, AppRoutes.home);
