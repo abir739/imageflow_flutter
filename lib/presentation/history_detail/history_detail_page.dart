@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../common/share_item.dart';
+import '../routes/pop_or_home.dart';
 import 'history_detail_cubit.dart';
 
 class HistoryDetailPage extends StatelessWidget {
@@ -15,7 +16,7 @@ class HistoryDetailPage extends StatelessWidget {
     return BlocConsumer<HistoryDetailCubit, HistoryDetailState>(
       listenWhen: (previous, current) => previous.notice != current.notice,
       listener: (context, state) {
-        if (state.isDeleted) Navigator.pop(context);
+        if (state.isDeleted) context.popOrHome();
         state.notice?.show(context);
       },
       builder: (context, state) {
@@ -27,7 +28,7 @@ class HistoryDetailPage extends StatelessWidget {
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => context.popOrHome(),
             ),
             title: Text(
               item?.title ?? 'Details',
@@ -279,7 +280,7 @@ class HistoryDetailPage extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => context.popOrHome(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFEC4899),
                 padding: const EdgeInsets.symmetric(

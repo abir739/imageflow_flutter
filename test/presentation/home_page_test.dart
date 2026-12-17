@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
 import 'package:image_flow/presentation/home/home_cubit.dart';
@@ -13,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'fake_history_repository.dart';
 import 'fake_photo_picker.dart';
+import 'test_router.dart';
 
 ProcessedItem item(String id, ProcessingType type, String title, int day) =>
     ProcessedItem(
@@ -26,6 +27,7 @@ ProcessedItem item(String id, ProcessingType type, String title, int day) =>
     );
 
 void main() {
+  late GoRouter router;
   late FakeHistoryRepository history;
   late FakePhotoPicker picker;
 
@@ -34,38 +36,28 @@ void main() {
     picker = FakePhotoPicker();
   });
 
-  tearDown(Get.reset);
-
   Future<void> openHome(WidgetTester tester) async {
     // A tall screen so the whole history fits.
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: AppRoutes.home,
-        getPages: [
-          GetPage(
-            name: AppRoutes.home,
-            page: () => BlocProvider(
-              create: (_) => HomeCubit(history, picker)..start(),
-              child: const HomePage(),
-            ),
-          ),
-          GetPage(
-            name: AppRoutes.processing,
-            page: () => const Text('Processing'),
-          ),
-          GetPage(
-            name: AppRoutes.result,
-            page: () => BlocProvider(
-              create: (_) => ResultCubit(history)..load('x'),
-              child: const ResultPage(),
-            ),
-          ),
-        ],
+    router = await pumpRoutes(tester, [
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (_, _) => BlocProvider(
+          create: (_) => HomeCubit(history, picker)..start(),
+          child: const HomePage(),
+        ),
       ),
-    );
+      stubRoute(AppRoutes.processing, 'Processing'),
+      GoRoute(
+        path: AppRoutes.result,
+        builder: (_, _) => BlocProvider(
+          create: (_) => ResultCubit(history)..load('x'),
+          child: const ResultPage(),
+        ),
+      ),
+    ], start: AppRoutes.home);
     await tester.pumpAndSettle();
   }
 
@@ -117,17 +109,17 @@ void main() {
     tester,
   ) async {
     await openHome(tester);
-    Get.toNamed(AppRoutes.processing);
+    router.push(AppRoutes.processing);
     await tester.pumpAndSettle();
     // Like the editors: save first, then show the real result screen.
     await history.save(item('x', ProcessingType.face, '8 faces pixelated', 5));
-    Get.offNamed(AppRoutes.result);
+    router.pushReplacement(AppRoutes.result);
     await tester.pumpAndSettle();
     expect(find.text('Faces protected'), findsOneWidget);
 
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(Get.currentRoute, AppRoutes.home);
+    expect(router.path, AppRoutes.home);
     expect(find.text('8 faces pixelated'), findsOneWidget);
 
     await tester.longPress(find.text('8 faces pixelated'));
@@ -145,13 +137,13 @@ void main() {
     await tester.tap(find.text('Camera'));
     await tester.pumpAndSettle();
     expect(picker.requests, [ImageSource.camera]);
-    expect(Get.currentRoute, AppRoutes.home);
+    expect(router.path, AppRoutes.home);
 
     picker.next = '/picked/photo.jpg';
     await tester.tap(find.text('Gallery'));
     await tester.pumpAndSettle();
-    expect(Get.currentRoute, AppRoutes.processing);
-    expect(Get.arguments, {'imagePath': '/picked/photo.jpg'});
+    expect(router.path, AppRoutes.processing);
+    expect(router.arguments, {'imagePath': '/picked/photo.jpg'});
   });
 
   testWidgets('a tool opens its editor directly', (tester) async {
@@ -163,7 +155,7 @@ void main() {
     await tester.tap(find.text('Take a photo'));
     await tester.pumpAndSettle();
     expect(picker.requests, [ImageSource.camera]);
-    expect(Get.arguments, {
+    expect(router.arguments, {
       'imagePath': '/picked/page.jpg',
       'mode': ProcessingType.document,
     });

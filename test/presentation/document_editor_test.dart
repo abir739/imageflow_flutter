@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_flow/domain/entities/document_detection.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
@@ -22,6 +22,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 
 import 'fake_photo_picker.dart';
+import 'test_router.dart';
 
 /// Records what the editor asks for. Every file it returns is a real copy
 /// of the test image, so thumbnails and previews load.
@@ -95,6 +96,7 @@ class FakeRepository implements ImageProcessingRepository {
 }
 
 void main() {
+  late GoRouter router;
   late Directory dir;
   late String imagePath;
   late FakeRepository repository;
@@ -111,7 +113,6 @@ void main() {
   });
 
   tearDown(() {
-    Get.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -121,33 +122,25 @@ void main() {
   });
 
   Future<void> openEditor(WidgetTester tester, DetectionSource source) async {
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: '/start',
-        getPages: [
-          GetPage(name: '/start', page: () => const SizedBox()),
-          GetPage(
-            name: AppRoutes.processing,
-            page: () => const Text('Processing'),
+    router = await pumpRoutes(tester, [
+      stubRoute('/start', 'Start'),
+      stubRoute(AppRoutes.processing, 'Processing'),
+      stubRoute(AppRoutes.result, 'Result'),
+      GoRoute(
+        path: AppRoutes.documentEditor,
+        builder: (_, state) => BlocProvider(
+          create: (_) => DocumentEditorBloc(
+            repository,
+            picker,
+            state.extra! as DocumentEditorArgs,
           ),
-          GetPage(name: AppRoutes.result, page: () => const Text('Result')),
-          GetPage(
-            name: AppRoutes.documentEditor,
-            page: () => BlocProvider(
-              create: (_) => DocumentEditorBloc(
-                repository,
-                picker,
-                Get.arguments as DocumentEditorArgs,
-              ),
-              child: const DocumentEditorPage(),
-            ),
-          ),
-        ],
+          child: const DocumentEditorPage(),
+        ),
       ),
-    );
-    Get.toNamed(
+    ]);
+    router.push(
       AppRoutes.documentEditor,
-      arguments: DocumentEditorArgs(
+      extra: DocumentEditorArgs(
         id: '1',
         imagePath: imagePath,
         detection: DocumentDetection(
@@ -221,8 +214,8 @@ void main() {
     await tester.tap(find.text('Choose another photo'));
     await tester.pumpAndSettle();
     expect(picker.requests, [ImageSource.gallery]);
-    expect(Get.currentRoute, AppRoutes.processing);
-    expect(Get.arguments, {
+    expect(router.path, AppRoutes.processing);
+    expect(router.arguments, {
       'imagePath': '/new/page.jpg',
       'mode': ProcessingType.document,
     });
@@ -298,7 +291,7 @@ void main() {
       item.extractedText,
       '--- Page 1 ---\ntext of second.jpg\n\n--- Page 2 ---\ntext',
     );
-    expect(Get.currentRoute, AppRoutes.result);
+    expect(router.path, AppRoutes.result);
   });
 
   testWidgets('back on a page just added cancels it; then asks to save', (

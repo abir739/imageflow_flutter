@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import '../../domain/entities/processing_status.dart';
 import '../routes/app_routes.dart';
+import '../routes/pop_or_home.dart';
 import 'processing_cubit.dart';
 
 class ProcessingPage extends StatelessWidget {
@@ -12,9 +13,9 @@ class ProcessingPage extends StatelessWidget {
   /// Opens the editor once processing is done, or shows what went wrong.
   void _onChange(BuildContext context, ProcessingState state) {
     if (state.faceEditor case final args?) {
-      Get.offNamed(AppRoutes.faceEditor, arguments: args);
+      context.pushReplacement(AppRoutes.faceEditor, extra: args);
     } else if (state.documentEditor case final args?) {
-      Get.offNamed(AppRoutes.documentEditor, arguments: args);
+      context.pushReplacement(AppRoutes.documentEditor, extra: args);
     } else {
       state.notice?.show(context, backgroundColor: const Color(0xFFEC4899));
     }
@@ -180,7 +181,7 @@ class ProcessingPage extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => context.popOrHome(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFEC4899),
                   padding: const EdgeInsets.symmetric(vertical: 16),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_flow/domain/entities/document_detection.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
 import 'package:image_flow/domain/entities/image_analysis.dart';
@@ -14,6 +14,8 @@ import 'package:image_flow/presentation/document_editor/document_editor_args.dar
 import 'package:image_flow/presentation/processing/processing_cubit.dart';
 import 'package:image_flow/presentation/processing/processing_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
+
+import 'test_router.dart';
 
 /// A selfie: one big face, two words.
 const selfie = ImageAnalysis(
@@ -54,53 +56,41 @@ class FakeRepository implements ImageProcessingRepository {
 }
 
 void main() {
-  tearDown(Get.reset);
-
+  late GoRouter router;
   Future<void> process(
     WidgetTester tester,
     ImageAnalysis analysis, {
     ProcessingType? mode,
   }) async {
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: '/start',
-        getPages: [
-          GetPage(name: '/start', page: () => const SizedBox()),
-          GetPage(
-            name: AppRoutes.processing,
-            page: () => BlocProvider(
-              create: (_) =>
-                  ProcessingCubit(FakeRepository(analysis))
-                    ..process('/picked/photo.jpg', mode: mode),
-              child: const ProcessingPage(),
-            ),
-          ),
-          GetPage(
-            name: AppRoutes.faceEditor,
-            page: () => const Text('Face editor'),
-          ),
-          GetPage(
-            name: AppRoutes.documentEditor,
-            page: () => const Text('Document editor'),
-          ),
-        ],
+    router = await pumpRoutes(tester, [
+      stubRoute('/start', 'Start'),
+      GoRoute(
+        path: AppRoutes.processing,
+        builder: (_, _) => BlocProvider(
+          create: (_) =>
+              ProcessingCubit(FakeRepository(analysis))
+                ..process('/picked/photo.jpg', mode: mode),
+          child: const ProcessingPage(),
+        ),
       ),
-    );
-    Get.toNamed(AppRoutes.processing);
+      stubRoute(AppRoutes.faceEditor, 'Face editor'),
+      stubRoute(AppRoutes.documentEditor, 'Document editor'),
+    ]);
+    router.push(AppRoutes.processing);
     await tester.pumpAndSettle();
   }
 
   testWidgets('without a mode the analysis decides', (tester) async {
     await process(tester, selfie);
-    expect(Get.currentRoute, AppRoutes.faceEditor);
+    expect(router.path, AppRoutes.faceEditor);
   });
 
   testWidgets('the document tool scans even a photo with a face', (
     tester,
   ) async {
     await process(tester, selfie, mode: ProcessingType.document);
-    expect(Get.currentRoute, AppRoutes.documentEditor);
-    final args = Get.arguments as DocumentEditorArgs;
+    expect(router.path, AppRoutes.documentEditor);
+    final args = router.arguments as DocumentEditorArgs;
     expect(args.extractedText, 'hello there');
   });
 
@@ -114,7 +104,7 @@ void main() {
     expect(state.errorMessage, startsWith('No faces found'));
     expect(find.text('Processing Failed'), findsWidgets);
     expect(find.text(state.errorMessage), findsWidgets);
-    expect(Get.currentRoute, AppRoutes.processing);
+    expect(router.path, AppRoutes.processing);
     await tester.pump(const Duration(seconds: 5)); // let the snackbar go
     await tester.pumpAndSettle();
   });

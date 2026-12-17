@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_flow/domain/entities/face_effect.dart';
 import 'package:image_flow/domain/entities/face_region.dart';
@@ -18,6 +18,7 @@ import 'package:image_flow/presentation/routes/app_routes.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'fake_photo_picker.dart';
+import 'test_router.dart';
 
 /// Records each render (effect and number of faces) and returns a real image.
 class FakeRepository implements ImageProcessingRepository {
@@ -46,6 +47,7 @@ class FakeRepository implements ImageProcessingRepository {
 }
 
 void main() {
+  late GoRouter router;
   late Directory dir;
   late FakeRepository repository;
   late FakePhotoPicker picker;
@@ -61,37 +63,26 @@ void main() {
   });
 
   tearDown(() {
-    Get.reset();
     dir.deleteSync(recursive: true);
   });
 
   Future<void> openEditor(WidgetTester tester) async {
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: '/start',
-        getPages: [
-          GetPage(name: '/start', page: () => const SizedBox()),
-          GetPage(
-            name: AppRoutes.processing,
-            page: () => const Text('Processing'),
-          ),
-          GetPage(
-            name: AppRoutes.faceEditor,
-            page: () => BlocProvider(
-              create: (_) => FaceEditorBloc(
-                repository,
-                picker,
-                Get.arguments as FaceEditorArgs,
-              )..add(const FaceEditorStarted()),
-              child: const FaceEditorPage(),
-            ),
-          ),
-        ],
+    router = await pumpRoutes(tester, [
+      stubRoute('/start', 'Start'),
+      stubRoute(AppRoutes.processing, 'Processing'),
+      GoRoute(
+        path: AppRoutes.faceEditor,
+        builder: (_, state) => BlocProvider(
+          create: (_) =>
+              FaceEditorBloc(repository, picker, state.extra! as FaceEditorArgs)
+                ..add(const FaceEditorStarted()),
+          child: const FaceEditorPage(),
+        ),
       ),
-    );
-    Get.toNamed(
+    ]);
+    router.push(
       AppRoutes.faceEditor,
-      arguments: FaceEditorArgs(
+      extra: FaceEditorArgs(
         id: '1',
         imagePath: repository.imagePath,
         faces: const [
@@ -226,13 +217,13 @@ void main() {
     await tester.tap(find.text('Keep editing'));
     await tester.pumpAndSettle();
     expect(find.text('Leave without saving?'), findsNothing);
-    expect(Get.currentRoute, AppRoutes.faceEditor);
+    expect(router.path, AppRoutes.faceEditor);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(Get.currentRoute, '/start');
+    expect(router.path, '/start');
   });
 
   testWidgets('retake starts over with the new photo; cancel stays', (
@@ -246,7 +237,7 @@ void main() {
     await tester.tap(find.text('Retake photo'));
     await tester.pumpAndSettle();
     expect(picker.requests, [ImageSource.camera]);
-    expect(Get.currentRoute, AppRoutes.faceEditor);
+    expect(router.path, AppRoutes.faceEditor);
 
     // New photo from the gallery via the menu: analysed from scratch.
     picker.next = '/new/photo.jpg';
@@ -255,8 +246,8 @@ void main() {
     await tester.tap(find.text('Choose another photo'));
     await tester.pumpAndSettle();
     expect(picker.requests.last, ImageSource.gallery);
-    expect(Get.currentRoute, AppRoutes.processing);
-    expect(Get.arguments, {
+    expect(router.path, AppRoutes.processing);
+    expect(router.arguments, {
       'imagePath': '/new/photo.jpg',
       'mode': ProcessingType.face,
     });

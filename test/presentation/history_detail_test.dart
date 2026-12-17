@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
@@ -12,6 +12,7 @@ import 'package:image_flow/presentation/history_detail/history_detail_page.dart'
 import 'package:image_flow/presentation/routes/app_routes.dart';
 
 import 'fake_history_repository.dart';
+import 'test_router.dart';
 
 /// Fails on delete, like a full or locked disk.
 class FailingDeleteRepository extends FakeHistoryRepository {
@@ -20,6 +21,7 @@ class FailingDeleteRepository extends FakeHistoryRepository {
 }
 
 void main() {
+  late GoRouter router;
   late Directory dir;
   late String imagePath;
 
@@ -32,7 +34,6 @@ void main() {
   });
 
   tearDown(() {
-    Get.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -59,25 +60,17 @@ void main() {
     WidgetTester tester,
     FakeHistoryRepository history,
   ) async {
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: '/start',
-        getPages: [
-          GetPage(
-            name: '/start',
-            page: () => const Scaffold(body: Text('Start')),
-          ),
-          GetPage(
-            name: AppRoutes.historyDetail,
-            page: () => BlocProvider(
-              create: (_) => HistoryDetailCubit(history)..load('a'),
-              child: const HistoryDetailPage(),
-            ),
-          ),
-        ],
+    router = await pumpRoutes(tester, [
+      stubRoute('/start', 'Start'),
+      GoRoute(
+        path: AppRoutes.historyDetail,
+        builder: (_, _) => BlocProvider(
+          create: (_) => HistoryDetailCubit(history)..load('a'),
+          child: const HistoryDetailPage(),
+        ),
       ),
-    );
-    Get.toNamed(AppRoutes.historyDetail);
+    ]);
+    router.push(AppRoutes.historyDetail);
     await tester.pumpAndSettle();
   }
 

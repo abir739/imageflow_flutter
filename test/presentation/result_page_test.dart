@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_flow/domain/entities/processed_item.dart';
 import 'package:image_flow/domain/entities/processing_type.dart';
@@ -13,8 +13,10 @@ import 'package:image_flow/presentation/result/result_page.dart';
 import 'package:image_flow/presentation/routes/app_routes.dart';
 
 import 'fake_history_repository.dart';
+import 'test_router.dart';
 
 void main() {
+  late GoRouter router;
   late Directory dir;
   late String before;
   late String after;
@@ -31,7 +33,6 @@ void main() {
   });
 
   tearDown(() {
-    Get.reset();
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
@@ -57,25 +58,17 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      GetMaterialApp(
-        initialRoute: '/start',
-        getPages: [
-          GetPage(
-            name: '/start',
-            page: () => const Scaffold(body: Text('Start')),
-          ),
-          GetPage(
-            name: AppRoutes.result,
-            page: () => BlocProvider(
-              create: (_) => ResultCubit(history)..load('a'),
-              child: const ResultPage(),
-            ),
-          ),
-        ],
+    router = await pumpRoutes(tester, [
+      stubRoute(AppRoutes.home, 'Start'),
+      GoRoute(
+        path: AppRoutes.result,
+        builder: (_, _) => BlocProvider(
+          create: (_) => ResultCubit(history)..load('a'),
+          child: const ResultPage(),
+        ),
       ),
-    );
-    Get.toNamed(AppRoutes.result);
+    ], start: AppRoutes.home);
+    router.push(AppRoutes.result);
     await tester.pumpAndSettle();
   }
 

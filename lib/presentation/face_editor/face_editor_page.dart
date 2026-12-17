@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/face_effect.dart';
@@ -26,11 +26,11 @@ class FaceEditorPage extends StatelessWidget {
   /// the latest message.
   void _onChange(BuildContext context, FaceEditorState state) {
     if (state.savedItemId case final id?) {
-      Get.offNamed(AppRoutes.result, arguments: {'itemId': id});
+      context.pushReplacement(AppRoutes.resultOf(id));
     } else if (state.newPhotoPath case final path?) {
-      Get.offNamed(
+      context.pushReplacement(
         AppRoutes.processing,
-        arguments: processingArgs(path, mode: ProcessingType.face),
+        extra: processingArgs(path, mode: ProcessingType.face),
       );
     } else {
       state.notice?.show(context);
@@ -53,7 +53,7 @@ class FaceEditorPage extends StatelessWidget {
       case LeaveChoice.choosePhoto:
         bloc.add(const FacePhotoReplaced(ImageSource.gallery));
       case LeaveChoice.discard:
-        if (context.mounted) Navigator.pop(context);
+        if (context.mounted) context.pop();
       case null:
         break;
     }

@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../domain/entities/processed_item.dart';
 import '../../domain/entities/processing_type.dart';
 import '../common/share_item.dart';
+import '../routes/app_routes.dart';
 import 'result_cubit.dart';
 import 'widgets/ocr_text_display.dart';
 
@@ -12,8 +14,7 @@ class ResultPage extends StatelessWidget {
 
   /// Back to the home screen that is already open, so its list keeps
   /// following history changes.
-  void _done(BuildContext context) =>
-      Navigator.of(context).popUntil((route) => route.isFirst);
+  void _done(BuildContext context) => context.go(AppRoutes.home);
 
   @override
   Widget build(BuildContext context) {

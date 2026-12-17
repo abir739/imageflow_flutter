@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:image_flow/core/service_locator.dart';
 import 'package:image_flow/domain/repositories/history_repository.dart';
 import 'package:image_flow/main.dart';
@@ -14,10 +13,7 @@ void main() {
     getIt.registerSingleton<PhotoPicker>(FakePhotoPicker());
   });
 
-  tearDown(() async {
-    Get.reset();
-    await getIt.reset();
-  });
+  tearDown(getIt.reset);
 
   testWidgets('app starts on the home screen with an empty history', (
     tester,

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../domain/entities/processed_item.dart';
@@ -261,15 +261,9 @@ class HomePage extends StatelessWidget {
     ProcessingType? mode,
   }) async {
     final path = await context.read<HomeCubit>().pickPhoto(source);
-    if (path == null) return;
-    Get.toNamed(
-      AppRoutes.processing,
-      arguments: processingArgs(path, mode: mode),
-    );
+    if (path == null || !context.mounted) return;
+    context.push(AppRoutes.processing, extra: processingArgs(path, mode: mode));
   }
-
-  void _openItem(String id) =>
-      Get.toNamed(AppRoutes.historyDetail, arguments: {'itemId': id});
 
   Future<void> _confirmDelete(BuildContext context, ProcessedItem item) async {
     final cubit = context.read<HomeCubit>();
@@ -377,7 +371,8 @@ class HomePage extends StatelessWidget {
               itemCount: visible.length,
               itemBuilder: (_, i) => _HistoryCard(
                 item: visible[i],
-                onTap: () => _openItem(visible[i].id),
+                onTap: () =>
+                    context.push(AppRoutes.historyDetailOf(visible[i].id)),
                 onLongPress: () => _confirmDelete(context, visible[i]),
               ),
             ),
